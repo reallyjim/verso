@@ -1,0 +1,56 @@
+namespace Verso.Api.Configuration;
+
+/// <summary>
+/// Application settings read from environment variables (docs/SPEC.md section 14).
+/// Locally the variables come from a git-ignored .env file (loaded with DotNetEnv);
+/// in Docker Compose they come from env_file. Property names match the variable names.
+/// </summary>
+public sealed class VersoSettings
+{
+    public const string PostgresDbKey = "POSTGRES_DB";
+    public const string PostgresUserKey = "POSTGRES_USER";
+    public const string PostgresPasswordKey = "POSTGRES_PASSWORD";
+    public const string DatabaseConnectionKey = "DATABASE_CONNECTION";
+    public const string AppBaseUrlKey = "APP_BASE_URL";
+    public const string OpenLibraryUserAgentKey = "OPENLIBRARY_USER_AGENT";
+
+    // POSTGRES_* are only required when DATABASE_CONNECTION (a full override) is not set.
+    public string? PostgresDb { get; set; }
+    public string? PostgresUser { get; set; }
+    public string? PostgresPassword { get; set; }
+
+    // Not in the spec's variable table; added so the same code works locally (localhost) and in Compose (db).
+    public string PostgresHost { get; set; } = "localhost";
+    public int PostgresPort { get; set; } = 5432;
+
+    public string? DatabaseConnection { get; set; }
+    public string AppBaseUrl { get; set; } = "";
+    public string OpenLibraryUserAgent { get; set; } = "";
+    public string? GoogleBooksApiKey { get; set; }
+    public string CoversPath { get; set; } = "/data/covers";
+    public string? AdminEmail { get; set; }
+    public string? AdminInitialPassword { get; set; }
+
+    /// <summary>Fills this instance from configuration (environment variables) using the variable names above.</summary>
+    public void Load(IConfiguration configuration)
+    {
+        PostgresDb = Read(configuration, PostgresDbKey);
+        PostgresUser = Read(configuration, PostgresUserKey);
+        PostgresPassword = Read(configuration, PostgresPasswordKey);
+        PostgresHost = Read(configuration, "POSTGRES_HOST") ?? "localhost";
+        PostgresPort = int.TryParse(Read(configuration, "POSTGRES_PORT"), out var port) ? port : 5432;
+        DatabaseConnection = Read(configuration, DatabaseConnectionKey);
+        AppBaseUrl = Read(configuration, AppBaseUrlKey) ?? "";
+        OpenLibraryUserAgent = Read(configuration, OpenLibraryUserAgentKey) ?? "";
+        GoogleBooksApiKey = Read(configuration, "GOOGLE_BOOKS_API_KEY");
+        CoversPath = Read(configuration, "COVERS_PATH") ?? "/data/covers";
+        AdminEmail = Read(configuration, "ADMIN_EMAIL");
+        AdminInitialPassword = Read(configuration, "ADMIN_INITIAL_PASSWORD");
+    }
+
+    private static string? Read(IConfiguration configuration, string key)
+    {
+        var value = configuration[key];
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+}

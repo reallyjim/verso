@@ -1,0 +1,497 @@
+# Verso: Book Library Inventory Specification (v3)
+
+## 1. Overview
+
+**Verso** is a web application for cataloguing a personal book library. A user adds books manually or by ISBN lookup, records details about the physical copy they own (condition, location, signed status), and searches and filters the collection.
+
+The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **single-owner application today** (one person's library, accounts by invitation only), designed to be **multi-library ready** so family members could later have their own libraries without a rewrite. No multi-library UI is built in v1.
+
+The developer is the sole maintainer, is an experienced C#/.NET developer, and is new to React. The spec therefore favors few dependencies, strong conventions, generated code over hand-written glue, and includes learning notes (section 19).
+
+## 2. Decisions and Assumptions
+
+### Confirmed decisions
+
+| Area | Decision |
+|---|---|
+| Backend | C# on the current .NET LTS (.NET 10; verify when starting), ASP.NET Core Web API |
+| Database | PostgreSQL via EF Core (Npgsql) with EF Core migrations |
+| Architecture | Domain-Driven Design, layered, multi-project solution |
+| Frontend | React with strict TypeScript, built with Vite, as a SPA |
+| UI | Tailwind CSS plus shadcn/ui; theme held in CSS variables (tweakcn for authoring) |
+| Server state | TanStack Query. No Redux, Zustand or other global store |
+| Routing | React Router |
+| Forms | React Hook Form with Zod validation |
+| API client | Generated from the backend's OpenAPI document; never hand-written |
+| Users | Spec for a single owner; keep the door open for multiple libraries |
+| Registration | Invite-only; an admin decides who is invited |
+| Edition data | Shared catalog; an edition looked up once is reused |
+| Signed flag | Boolean plus an optional free-text context note |
+| Auth transport | HttpOnly cookie, same-origin, anti-forgery token sent as a header |
+| Secrets | `.env` file; one application-wide key per provider; no rate limiting in v1 |
+| Deployment | Docker Compose on a local machine; cloud later |
+
+### Assumptions (recommended defaults; change any that are wrong)
+
+| Area | Assumption |
+|---|---|
+| Edition vs. Copy | An `Edition` holds bibliographic data. A `Copy` is a physical book the user owns. Owning two copies of one ISBN is allowed. |
+| Authors / genre | An edition has multiple ordered authors. A single "genre" field is replaced by free-form tags. Series is deferred. |
+| Lookup providers | Open Library is primary (no key needed). Google Books is an optional fallback (key optional). |
+| Optional extras | Reading status, personal rating and purchase price are kept as optional fields. |
+| Cover images | Downloaded and cached locally, with support for user-uploaded photos. |
+| Search | Case-insensitive text search with filters. No boolean or wildcard query syntax. |
+| Hosting of SPA | The compiled SPA is served by the ASP.NET Core app (same origin), not a separate web server. |
+
+## 3. Scope
+
+### In v1
+- Authentication, admin-managed invitations, and first-run admin bootstrap
+- Add, edit and delete copies; create editions manually
+- ISBN lookup with fallback provider and a shared edition cache
+- Bulk add by handheld barcode scanner, typed ISBNs or a pasted list (section 8.5)
+- Signed, first-edition and rare/collectible flags, plus custom tags
+- Search, filter and sort, with state kept in the URL
+- Cover caching and photo upload
+- JSON and CSV export
+- Docker Compose deployment
+
+### Deferred (design must not block these)
+- Multiple libraries per user and sharing between users (roles: owner, editor, viewer)
+- Per-library overrides of shared edition data
+- External sign-in (Google, Microsoft, OIDC)
+- Postgres row-level security
+- Import (Goodreads, LibraryThing, CSV)
+- Series, loan tracking, wishlist, camera-based barcode scanning (needs HTTPS; see 8.6), installable PWA, cloud object storage
+- Rate limiting and per-user quotas
+- Purchased UI blocks or templates (see section 12.5)
+
+## 4. Solution Structure
+
+```
+Verso/
+├── src/
+│   ├── Verso.Domain/                 # Entities, value objects, domain services, repository interfaces. No dependencies.
+│   ├── Verso.Application/            # Use cases (commands/queries), DTOs, validation, provider interfaces
+│   ├── Verso.Infrastructure/         # EF Core, Postgres, Open Library / Google Books clients, file storage
+│   └── Verso.Api/                    # ASP.NET Core Web API, OpenAPI, auth, serves the built SPA from wwwroot
+├── client/                           # React SPA (Vite + TypeScript); see section 12.2
+├── tests/
+│   ├── Verso.Domain.Tests/
+│   ├── Verso.Application.Tests/
+│   └── Verso.Integration.Tests/       # xUnit + Testcontainers (real Postgres), HTTP-level API tests
+├── docs/
+│   └── learning-react.md             # Maintained by Claude Code; see CLAUDE.md
+├── docker-compose.yml
+├── Dockerfile
+├── .env.example
+├── CLAUDE.md
+└── SPEC.md
+```
+
+**Naming:** the project is called Verso. The repository root folder is `Verso/`, the solution file is `Verso.sln`, the root namespace and assembly prefix are `Verso`, and the Docker Compose project and image names are `verso`. Use "Verso" in the UI title, page titles and README.
+
+Dependency rule (backend): Api → Application → Domain; Infrastructure → Application and Domain. Domain references nothing. The `client/` folder has no dependency on backend projects; it depends only on the generated OpenAPI client.
+
+## 5. Domain Model
+
+### 5.1 Aggregates
+
+**Library** (aggregate root)
+- `LibraryId`, `Name`, `OwnerUserId`, `CreatedAt`
+- v1 creates exactly one library per user on account creation. All user-facing data hangs off a library.
+
+**Edition** (aggregate root, shared catalog, not library-scoped)
+- `EditionId`
+- `Isbn13` (unique, nullable for manual editions without an ISBN), `Isbn10` (nullable)
+- `Title`, `Subtitle`, `EditionStatement` (e.g. "2nd printing")
+- `Authors`: ordered list of author references (`Person`, with `Role` such as Author, Editor, Illustrator, Translator)
+- `Publisher`, `PublicationYear`, `PageCount`, `Language`
+- `Description` (work-level synopsis)
+- `Format` (Hardcover, Paperback, MassMarketPaperback, Ebook, Audiobook)
+- `CoverImageId` (nullable; see section 10)
+- `Source` (OpenLibrary, GoogleBooks, Manual), `SourceKey`, `FetchedAt`
+- `Subjects`: raw provider subjects, kept for reference and tag suggestions
+
+**Copy** (aggregate root, library-scoped; the thing the user owns)
+- `CopyId`, `LibraryId`, `EditionId`
+- `Condition` (New, LikeNew, VeryGood, Good, Fair, Poor)
+- `Location` (free text: room, shelf)
+- `IsSigned` (bool, default false) and `SignedNotes` (text, nullable). Notes are only meaningful when `IsSigned` is true. Example: "Inscribed 'To Jim, best wishes', signed at the 2019 Decatur Book Festival."
+- `IsFirstEdition`, `IsRareCollectible` (bool)
+- `Tags` (set of `Tag` values)
+- `DateAcquired`, `PurchasePrice` (decimal, nullable, with currency code), `AcquisitionSource`
+- `ReadingStatus` (Unread, Reading, Read, DidNotFinish), `PersonalRating` (1–5, nullable)
+- `PersonalNotes` (text)
+- `UserCoverImageId` (nullable; user photo overrides the edition cover when set)
+- `CreatedAt`, `UpdatedAt`, concurrency token (Postgres `xmin`)
+
+**Invitation** (aggregate root)
+- `InvitationId`, `Email`, `TokenHash`, `Role`, `InvitedByUserId`, `ExpiresAt`, `AcceptedAt` (nullable), `RevokedAt` (nullable)
+
+### 5.2 Supporting entities and value objects
+- `Person` (shared): `PersonId`, `Name`, `SortName` ("Tolkien, J. R. R."), `ProviderKey` (nullable). Deduplicated by normalized name plus provider key when available.
+- `Tag`: library-scoped, `Name` unique per library (case-insensitive). Created implicitly when first used.
+- `Isbn` value object: normalizes input (strips hyphens and spaces, uppercases an `X` check digit), validates the checksum, converts ISBN-10 to ISBN-13, and exposes both forms.
+- `Money` value object: amount plus ISO currency code.
+
+### 5.3 Invariants
+- `Copy.SignedNotes` must be cleared when `IsSigned` is false.
+- Title is required on every `Edition`; at least one author is required unless the edition is marked as having an unknown author.
+- `PublicationYear` must be between 1000 and the current year + 2.
+- `PersonalRating` is between 1 and 5.
+- `Isbn13` is unique across Editions. A second Copy of the same Edition is allowed. The UI warns "You already own this edition" and lets the user continue.
+- A Copy always belongs to exactly one Library; an Edition belongs to none.
+
+### 5.4 Shared edition editing (v1 caveat)
+Because the catalog is shared and v1 has one library, editing a looked-up edition's title, publisher and similar fields edits the shared record directly. This is acceptable while there is a single library. When a second library is introduced, edits must become per-library overrides, or edition edits must be restricted to admins. The `Source`/`FetchedAt` fields exist to make that migration straightforward. Do not add override logic now.
+
+## 6. Persistence (PostgreSQL)
+
+- EF Core with Npgsql; code-first migrations in the Infrastructure project, applied at startup in Development and by an explicit migrate command in Production.
+- Primary keys are UUIDs generated by the application (UUIDv7 where available).
+- Timestamps are `timestamptz` in UTC.
+- Money is `numeric(12,2)` plus a 3-character currency code.
+- Enums are stored as strings.
+- Tables owned by a library carry `library_id` and are indexed on it: `copies`, `tags`, and the copy-to-tag join.
+- Required indexes: unique on `editions.isbn13` (partial, where not null); `copies(library_id, edition_id)`; `copies(library_id, reading_status)`.
+- Search: a generated `tsvector` column on `editions` (title, subtitle, author names, publisher) with a GIN index, plus `pg_trgm` GIN indexes on title and author name for fuzzy and prefix matching. The extension is enabled in a migration.
+- Multi-library readiness: every query against library-owned data goes through a repository or query service that requires a `LibraryId`. EF Core global query filters on `Copy` and `Tag` apply the current library, resolved per request from the signed-in user. Row-level security is deferred but must not be made impossible.
+
+## 7. Authentication and Authorization
+
+The SPA and API share one origin in production, and the Vite dev server proxies `/api` to the API in development. Authentication therefore uses a **cookie**, with no tokens in JavaScript-accessible storage.
+
+- ASP.NET Core Identity (local accounts, email + password), cookie authentication, lockout on repeated failures, 12-character minimum password.
+- Auth cookie: `HttpOnly`, `Secure` (when HTTPS), `SameSite=Lax` or stricter, sliding expiration with a sensible absolute limit.
+- API endpoints return **401** (unauthenticated) and **403** (forbidden) as status codes. They never redirect to a login page. The SPA reacts to 401 by routing to `/login`.
+- **Anti-forgery:** the API issues a readable anti-forgery token cookie and requires its value in a request header (e.g. `X-XSRF-TOKEN`) on every state-changing request (POST, PUT, PATCH, DELETE). The generated or shared API client attaches the header automatically in one place.
+- Roles: `Admin` and `Member`.
+- **Registration is closed.** There is no public sign-up endpoint.
+- **First-run bootstrap:** if no users exist at startup, create an Admin from `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. Require a password change at first login. Ignore these variables once any user exists.
+- **Invitations:** an admin enters an email address and role. The system creates an `Invitation` with a single-use, expiring token (default 7 days; only the hash is stored). The admin page shows a copyable invite link (`{APP_BASE_URL}/accept-invite?token=...`). Sending email is out of scope for v1, but the design should allow an `IEmailSender` to be added. The invitee opens the link, sets a password, and gets an account and a personal Library.
+- Admin capabilities: list users, list and revoke pending invitations, disable or enable a user. Admins cannot delete or demote the last remaining admin.
+- All API endpoints except login, accept-invite (and its token check) and `/healthz` require authentication. Admin endpoints require the `Admin` role.
+
+## 8. ISBN Lookup
+
+### 8.1 Flow
+1. Normalize and validate the input with the `Isbn` value object. Reject invalid input with a clear validation error.
+2. Look for an `Edition` with that ISBN-13 in the local catalog. If found, return it immediately with no external calls.
+3. Otherwise call the primary provider (Open Library). If it returns nothing usable, call the fallback (Google Books) when a key is configured.
+4. Merge provider results into an `Edition`, save it to the shared catalog, and return it.
+5. The UI shows the result as a preview. The user confirms, optionally edits, and saves it as a new Copy. Fields filled from a provider are visibly marked.
+6. Provider failures (timeout, 5xx) never block manual entry. The user sees "Couldn't reach the book database. You can enter details manually" and the form opens empty with the ISBN prefilled.
+
+### 8.2 Open Library
+- Edition: `GET https://openlibrary.org/isbn/{isbn}.json`, or `GET https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data` for a flattened record that includes resolved author names. Either is acceptable; use whichever gives the cleanest mapping, behind the `IBookMetadataProvider` interface.
+- Description: follow the edition's work key (`/works/{id}.json`) to read `description`, which may be a string or an object with a `value` property. The edition record does not carry a real synopsis.
+- Authors: resolve author keys (`/authors/{id}.json`) when the flattened endpoint is not used.
+- Cover: `https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false`, so a missing cover returns 404 instead of a placeholder.
+- Send a descriptive `User-Agent` including a contact address, taken from `OPENLIBRARY_USER_AGENT`.
+- Field mapping: title → Title; subtitle → Subtitle; authors → Authors; publishers[0] → Publisher; publish_date → PublicationYear (extract the four-digit year); number_of_pages → PageCount; works description → Description; subjects → Subjects (not auto-applied as tags).
+
+### 8.3 Google Books (optional fallback)
+- `GET https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}&key={GOOGLE_BOOKS_API_KEY}`
+- Used only when Open Library returns no result or a result missing a title or author. If no key is configured, the fallback is skipped silently.
+- Map `volumeInfo` fields to the same Edition shape. Providers must be interchangeable behind one interface.
+
+### 8.4 Resilience
+- 5-second timeout per provider call, one retry with backoff on transient errors, and a circuit breaker so an outage doesn't slow every request (`Microsoft.Extensions.Http.Resilience` or Polly).
+- Handle missing and partial data. A partial result is still useful.
+- Cache negative results (ISBN not found) for 24 hours to avoid hammering providers.
+- No per-user rate limiting in v1. A single shared key per provider.
+
+### 8.5 Bulk add and handheld scanner entry
+
+One page (`/books/bulk`) builds a **session queue** of ISBNs from three input methods that all behave identically after parsing: (1) a handheld barcode scanner, (2) typing an ISBN and pressing Enter, (3) pasting a list (one per line or comma-separated, maximum 100). Lookups reuse the single-ISBN endpoint; there is **no bulk lookup endpoint**. Saving uses one batch endpoint (8.5.6).
+
+#### 8.5.1 Scanner hardware and settings
+- Supported device class: any USB (receiver dongle) or Bluetooth handheld scanner that works as a **HID keyboard**, i.e. it "types" the digits and sends Enter. No drivers, no HTTPS and no camera permission are needed, and it works on `http://localhost` or the home network.
+- Required scanner settings: HID keyboard mode (not serial/SPP), EAN-13 enabled, **Enter (CR) sent after each scan**. Optional: disable the 5-digit price add-on (EAN-5) if the scanner supports it; the app tolerates it either way (8.5.2).
+- An imager-type (CMOS/CCD) scanner is preferred over a basic laser for glossy dust jackets and curved spines.
+- The README includes a "Scanner setup" section: how to put the scanner in HID mode, how to enable the Enter suffix, and a quick test (scan a book into any text editor; expect 13 digits plus a newline, or 18 digits if the add-on is read).
+
+#### 8.5.2 Input handling
+- The page has one text input that is focused on load and refocused after every action (adding a row, changing quantity, dismissing a dialog), except while the user is editing another field or a dialog is open. The app does **not** attach global key listeners.
+- Pressing Enter submits the input value to a single pure function, `normalizeScan(raw)`, which is the only place ISBN input parsing lives (shared by scanned, typed and pasted input):
+  - trims whitespace and removes hyphens and spaces
+  - 13 digits beginning 978 or 979 → ISBN-13
+  - 18 digits (EAN-13 plus 5-digit add-on) → the first 13 digits
+  - 10 characters (digits, final `X` allowed) → ISBN-10, converted to ISBN-13
+  - anything else → invalid, with a reason such as "Not a book barcode" or "Check digit doesn't match"
+- Checksums are verified client-side for instant feedback. The server revalidates everything.
+
+#### 8.5.3 Queue behavior
+- Each accepted entry adds a row immediately and starts a lookup via `POST /api/lookup/isbn` with limited concurrency (3 at a time). Row states: Looking up, Found, Already owned, Not found, Invalid, Error.
+- Scanning the same ISBN again within 1 second is treated as a double trigger and ignored. Scanning it again later increments that row's **quantity**, so two copies of one book are easy to enter.
+- Row actions: remove; change quantity (1–20); for *Already owned*, a toggle "Add another copy" (off by default, so duplicates are never created by accident); for *Not found* and *Error*, "Enter manually", which opens the add form with the ISBN prefilled and returns the finished book to the queue.
+
+#### 8.5.4 Session defaults
+A panel sets defaults applied to every copy created from the session: location, condition, tags, reading status, acquisition source and date acquired. All are optional. Defaults persist for the life of the session (see 8.5.7).
+
+#### 8.5.5 Feedback while scanning
+The user's eyes are on the book, not the screen, so feedback is audible and large:
+- A prominent "last scan" panel shows the cover thumbnail, title and status of the most recent entry.
+- Distinct short tones for success, already owned, and not found or invalid, generated with the Web Audio API (no audio files). A mute toggle is remembered in the browser.
+- Counters show scanned, found, and needing attention.
+
+#### 8.5.6 Saving the session
+- "Save N books" sends `POST /api/copies/batch` (maximum 100 items). Each item carries `editionId`, `quantity` and the session defaults. The response reports per-item success or failure; failed rows stay in the queue with the error shown.
+- Only Found rows (and Already owned rows with the toggle on) are saved. Not-found, invalid and unresolved rows stay in the queue until fixed or removed.
+- Each unit of quantity creates a separate Copy of the same Edition.
+
+#### 8.5.7 Session persistence
+The queue's ISBNs, quantities and session defaults are kept in the browser's local storage so a refresh or accidental navigation doesn't lose a long scanning session. On reload, rows are re-looked-up (fast, because the catalog caches editions). The saved session is cleared after a successful save or by "Clear session".
+
+#### 8.5.8 Paste list
+A textarea accepts a pasted list. Each line goes through `normalizeScan` and joins the same queue.
+
+### 8.6 Camera scanning (deferred)
+Live camera scanning in the browser requires a secure context (HTTPS, or `localhost`), so it is out of v1 for local deployment. When added later, it must feed the same `normalizeScan` function and session queue, use the browser's `BarcodeDetector` with a ZXing/WebAssembly fallback, confirm a code across several consecutive frames before accepting it, and release the camera stream when leaving the page. A photo-capture fallback (a file input with `capture`) works without HTTPS.
+
+## 9. Search, Filter, Sort
+
+**Search box:** one field searching title, subtitle, author, ISBN (exact or prefix), publisher, tags and personal notes. The API uses the full-text index first, with trigram matching for typos and partial words. The client debounces input (about 300 ms) before it changes the query.
+
+**Filters:** author, tag, format, condition, reading status, signed, first edition, rare/collectible, location, publication-year range, date-acquired range.
+
+**Sort:** title, author (sort name), publication year, date added, date acquired, page count; ascending or descending.
+
+**Presentation:** paginated grid of cover cards (default 24 per page) with a list-view toggle. Flag badges (Signed, First Edition, Rare) appear on cards.
+
+**URL as the source of truth:** search text, filters, sort, page and view mode live in the URL query string. Reloading, sharing or bookmarking a URL reproduces the same view, and the browser back button steps through previous views. The TanStack Query key is derived from these URL values.
+
+## 10. Cover Images
+
+- On creating or refreshing an edition, download the provider's cover image once, store it through `ICoverStorage`, and reference it by `CoverImageId`.
+- v1 stores files on a mounted volume (`COVERS_PATH`), served by the API at `/api/covers/{id}` using the opaque ID, not the ISBN, with long-lived cache headers.
+- Validate downloads and uploads: image content types only (JPEG, PNG, WebP), size limit 5 MB, and verify the content actually decodes as an image. Re-encode or strip metadata on upload.
+- Users can upload their own photo for a Copy (for example, the signed page), stored the same way and linked through `UserCoverImageId`.
+- Fall back to a generic placeholder when no cover exists.
+- `ICoverStorage` is an interface so a cloud object-storage implementation can replace the volume later.
+
+## 11. API Design
+
+### 11.1 Conventions
+- JSON over HTTP, base path `/api`. The API publishes an OpenAPI document (served in Development and also written to a file during the build for client generation).
+- Resource-oriented routes, plural nouns, standard verbs and status codes (200, 201 with `Location`, 204, 400, 401, 403, 404, 409, 422 only if needed).
+- Errors use **RFC 7807 problem details**. Validation errors use the standard `errors` dictionary keyed by field name so the client can attach messages to form fields.
+- Lists are paginated: query `page` and `pageSize`; response `{ items, total, page, pageSize }`.
+- Updates use optimistic concurrency. A stale write returns 409 and the client offers to reload.
+- Enums are serialized as strings. DTOs are explicit; EF entities are never returned.
+
+### 11.2 Endpoints
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password`, `GET /api/auth/invitations/{token}` (validity check), `POST /api/auth/accept-invite` |
+| Copies | `GET /api/copies` (search, filters, sort, paging), `GET /api/copies/{id}`, `POST /api/copies`, `POST /api/copies/batch` (up to 100 items, per-item results), `PUT /api/copies/{id}`, `DELETE /api/copies/{id}` |
+| Editions | `GET /api/editions/{id}`, `POST /api/editions` (manual), `PUT /api/editions/{id}` |
+| Lookup | `POST /api/lookup/isbn` (body: `{ isbn }`; returns an edition preview and whether the library already owns it) |
+| Facets | `GET /api/facets` (authors, tags, locations, formats for filter controls) |
+| Tags | `GET /api/tags` |
+| Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover` |
+| Export | `GET /api/export?format=json|csv` plus the same filter parameters as the list |
+| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Ops | `GET /healthz` |
+
+## 12. Frontend
+
+### 12.1 Stack
+
+- React (current stable), strict TypeScript, Vite
+- Tailwind CSS (v4) and shadcn/ui components
+- React Router for routing
+- TanStack Query for all server data
+- React Hook Form with Zod for forms and validation
+- A typed API client generated from the OpenAPI document (orval or openapi-typescript with a thin fetch wrapper; pick one and document it)
+- Lucide icons
+- Tests: Vitest and React Testing Library for components and hooks, MSW to mock the API in tests, Playwright for end-to-end flows
+- Tooling: ESLint (with `eslint-plugin-react-hooks` rules as errors) and Prettier. The React Compiler is enabled so manual memoization is not needed.
+
+### 12.2 Structure
+
+```
+client/
+├── src/
+│   ├── app/                 # App shell, providers (QueryClient, Router), error boundary
+│   ├── routes/              # Route components, one per page
+│   ├── features/            # Feature folders: library, books, lookup, bulk-add, admin, auth, export
+│   │   └── <feature>/       #   components/, hooks/ (query + mutation hooks), schemas.ts
+│   ├── components/
+│   │   ├── ui/              # shadcn/ui components (added with the shadcn CLI; owned by the repo)
+│   │   └── shared/          # App-specific reusable components (BookCard, FlagBadge, ConfirmDialog)
+│   ├── api/
+│   │   ├── generated/       # Generated client. Never edited by hand
+│   │   └── client.ts        # Fetch wrapper: base URL, anti-forgery header, 401 handling
+│   ├── lib/                 # Utilities
+│   └── styles/              # Tailwind entry, theme CSS variables
+├── e2e/                     # Playwright tests
+├── index.html
+├── vite.config.ts           # Dev proxy for /api to the API
+└── package.json
+```
+
+### 12.3 State and data rules
+
+- **Server data lives in TanStack Query**, not in component state, Context or a store. There are no `useEffect` calls that fetch data.
+- Query keys follow one convention: `['copies', 'list', filters]`, `['copies', 'detail', id]`, `['facets']`, `['auth', 'me']`, and so on. Mutations invalidate the affected keys instead of updating the UI by hand.
+- **View state lives in the URL** (section 9). Ephemeral UI state (dialog open, hover) lives in `useState`.
+- Forms use React Hook Form with a Zod schema. Server validation errors (problem details) are mapped back onto the matching fields.
+- Auth state is the `['auth', 'me']` query. A global handler for 401 responses clears it and routes to `/login`.
+- Loading, empty and error states are handled explicitly on every data-driven screen (skeletons for loading, helpful empty states, retry on error).
+
+### 12.4 Routes and screens
+
+| Route | Purpose |
+|---|---|
+| `/login` | Sign in |
+| `/accept-invite?token=` | Validate invite token, set password, create account |
+| `/change-password` | Required after bootstrap login; also available from the user menu |
+| `/` | Library: search, filters, sort, card grid or list, pagination, count of books |
+| `/books/new` | Add book: ISBN field with Lookup; edition preview; manual form fallback |
+| `/books/bulk` | Bulk add: handheld scanner, typed or pasted ISBNs build a session queue with session defaults; review and save |
+| `/books/:copyId` | Copy detail: all edition and copy fields, cover, flags |
+| `/books/:copyId/edit` | Edit: signed checkbox reveals the context note; tag editor; cover upload |
+| `/export` | Choose JSON or CSV; optionally export the current filter results |
+| `/admin/users` | List, disable and enable users |
+| `/admin/invitations` | Create, copy and revoke invitations |
+| `*` | Not found |
+
+Unauthenticated users are redirected to `/login` and returned to their original page after sign-in. Admin routes are hidden from non-admins and also enforced by the API. The API serves `index.html` for unknown non-API paths so deep links and reloads work.
+
+Destructive actions (delete copy, revoke invitation, disable user) require a confirmation dialog. Success and error feedback appears as toasts. Forms show field-level validation messages.
+
+### 12.5 UI foundation and theming
+
+- Components come from **shadcn/ui**, added individually with the shadcn CLI. They are copied into `client/src/components/ui/` and owned by the repo.
+- The visual theme (colors, radius, fonts, dark mode) is expressed **only as CSS variables** in `client/src/styles`, in the format shadcn/ui expects. Theme values are authored with the tweakcn visual editor and pasted in. No hard-coded colors in components.
+- The app shell (sidebar or top navigation, user menu, page layout) starts from a free Vite-based shadcn dashboard template or from shadcn/ui's own sidebar and dashboard blocks. Only the shell, layout and auth-page styling are kept. Demo apps, charts and unused pages are deleted.
+- Icons: Lucide. Fonts: open-source fonts only.
+- **Restyling from a purchased or downloaded HTML template (later):** rebuild screens one at a time with shadcn components in the template's style. Extract its colors, fonts, radii and spacing into the theme variables first, then rebuild the layout. Do not copy markup 1:1, do not carry over jQuery or template JavaScript, and replace the template's fonts, icons and demo images unless their license allows reuse. Compare against screenshots of the template after each screen.
+- **Purchased blocks (later):** acceptable if they are plain React components installable through the shadcn CLI and work in a Vite SPA (not tied to Next.js features such as server components or `next/image`). Templates built for Next.js or Astro are treated as design reference, not drop-in code.
+- Responsive from phone width up (single column on mobile, multi-column grid on desktop). Target WCAG 2.1 AA for the core flows. Use shadcn/Radix primitives for dialogs, menus and form controls so keyboard and screen-reader behavior comes built in.
+
+## 13. Export
+
+- **JSON:** one document with `exportedAt`, `schemaVersion`, and an array of copies each embedding its edition, authors and tags.
+- **CSV:** one row per copy with flattened columns; multiple authors and tags joined with `;`. Correct CSV escaping, UTF-8 with BOM for spreadsheet compatibility.
+- Exports are always scoped to the current library. The client triggers a normal download of the API response. A "current filters only" option passes the same filter parameters as the list endpoint.
+
+## 14. Configuration (`.env`)
+
+Loaded locally with DotNetEnv and passed through `env_file` in Docker Compose. `.env` is git-ignored; `.env.example` is committed with placeholders and comments. The frontend has **no secrets and no build-time environment variables**; it calls relative `/api` URLs.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Yes | Postgres container and connection |
+| `DATABASE_CONNECTION` | No | Full connection string override; otherwise built from the `POSTGRES_*` values |
+| `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD` | First run | Bootstrap admin |
+| `APP_BASE_URL` | Yes | Used to build invitation links |
+| `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
+| `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
+| `COVERS_PATH` | No | Cover storage directory (default `/data/covers`) |
+
+Secrets are never logged and never committed. The app fails fast at startup with a clear message when a required variable is missing.
+
+## 15. Deployment and Development Workflow
+
+### 15.1 Docker Compose (production-like, local)
+- Services: `app` (ASP.NET Core serving the API and the compiled SPA; non-root user) and `db` (Postgres, official image, pinned major version).
+- Multi-stage Dockerfile: (1) a Node stage builds `client/` with Vite; (2) a .NET SDK stage publishes the API; (3) the runtime stage copies the published API and the SPA build output into `wwwroot`.
+- Volumes: `pgdata` for the database, `covers` for images. Health checks on both services; `app` waits for `db` to be healthy.
+- Migrations run through an explicit command or a startup step that is safe to run repeatedly.
+- HTTPS is expected to be terminated by a reverse proxy when exposed beyond localhost. The app must honor forwarded headers.
+- Document backup in the README: `pg_dump` for the database and a copy of the covers volume.
+
+### 15.2 Local development
+- Run Postgres from Compose (`docker compose up db`), the API with `dotnet watch`, and the SPA with the Vite dev server (`npm run dev`). Vite proxies `/api` to the API, so the browser sees a single origin and cookies and anti-forgery behave as in production.
+- A script or `npm` command regenerates the API client from the OpenAPI document. The generated client is committed, and a CI/test check fails if it is out of date.
+
+## 16. Non-Functional Requirements
+
+- **Performance:** library page loads and search results return in under 1 second for 10,000 copies; ISBN lookup completes within about 5 seconds or fails gracefully. The SPA's initial JavaScript bundle is kept small with route-level code splitting.
+- **Security:** parameterized queries only (via EF Core); React's default output escaping is never bypassed (no `dangerouslySetInnerHTML` on user data); anti-forgery on mutating requests; secure cookie settings; strict Content-Security-Policy and security headers; validate and sanitize uploads; no secrets in logs.
+- **Reliability:** all multi-step writes are transactional; provider failures never corrupt data.
+- **Observability:** structured logging, request logging, and a `/healthz` endpoint. The SPA has a top-level error boundary that shows a friendly message and logs to the console.
+- **Accessibility:** WCAG 2.1 AA target for login, browse, add and edit flows; keyboard navigation and visible focus throughout.
+- **Browser support:** current evergreen browsers.
+
+## 17. Testing Strategy
+
+**Backend**
+- *Domain tests:* `Isbn` parsing and checksum, invariants (signed notes, year ranges), tag normalization.
+- *Application tests:* lookup flow (catalog hit, primary success, fallback used, both fail), invitation lifecycle (create, accept, expire, revoke, single-use), with providers faked.
+- *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs.
+- *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies.
+
+**Frontend**
+- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, 401 handling.
+- *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
+
+## 18. Acceptance Criteria (v1)
+
+1. On a fresh `docker compose up`, the app starts, migrates the database, creates the admin from environment variables, and serves the SPA at the root URL.
+2. The admin can log in, create an invitation, and a second account can be created only via that link; an expired, revoked or reused link is rejected.
+3. Entering a valid ISBN returns a prefilled preview (title, authors, publisher, year, pages, description, cover) in under 5 seconds when a provider has it, and the user can save it as a copy.
+4. When both providers fail, the user can still add the book manually.
+5. Looking up an ISBN already in the catalog makes no external calls.
+6. A copy can be marked signed with an optional context note; signed books show a badge and can be filtered.
+7. Two copies of the same edition can exist and are shown distinctly.
+8. Search matches on title, author and ISBN, tolerates a minor typo, and combines with filters and sorting. The state is in the URL, so reload and back/forward reproduce the same view.
+9. Editing a copy updates the library view without a full page reload.
+10. Pasting ten ISBNs into bulk add shows progress and a result for each, and creates copies for those confirmed.
+11. JSON and CSV exports open correctly and contain all copy and edition fields.
+12. With two libraries in the database, neither user can see or modify the other's copies through any endpoint.
+13. An expired session sends the user to `/login` and returns them to the page they were on after signing in.
+14. State-changing requests without a valid anti-forgery header are rejected.
+15. Deep links and page reloads work on every route.
+16. Database and cover data survive `docker compose down` and `up`.
+17. `dotnet test`, the frontend unit tests and the Playwright suite all pass; the generated API client is up to date.
+18. With a HID-mode handheld scanner set to send Enter, scanning a book on `/books/bulk` over plain `http://localhost` adds a row, looks it up, and plays a distinct tone for success, already owned, and not found.
+19. A scan that includes the 5-digit price add-on (18 digits) resolves to the same ISBN-13 as one without it, and non-book barcodes are rejected with a clear message.
+20. Scanning the same book twice a few seconds apart sets quantity to 2; saving creates two separate copies. Scanning twice within one second adds only one.
+21. Refreshing the page mid-session restores the queue and session defaults; saving applies the defaults to every created copy and reports per-item results.
+
+## 19. Learning Notes for the Developer (new to React)
+
+You already know several languages, so the goal is the React mental model, not the syntax. A suggested path, roughly two to three weeks of evenings before you read the generated code comfortably:
+
+### 19.1 Mental model, for a C# developer
+- A **component** is a function that takes **props** (its parameters) and returns UI. It re-runs when its inputs or state change.
+- **State** (`useState`) is a variable React remembers between runs. Changing it triggers a re-render. Treat state as immutable: replace objects and arrays, don't mutate them.
+- **UI = function of state.** You never "update the DOM"; you change state and the screen follows. This is the idea that resolves most "how do I update part of the page" confusion.
+- **Hooks** are functions starting with `use` that must be called at the top level of a component, in the same order every render.
+- **`useEffect` is for synchronizing with things outside React** (a timer, a browser API). It is *not* for fetching data or deriving values. In this project, data fetching is TanStack Query's job.
+- **Keys** on list items tell React which item is which. Use stable IDs, not array indexes.
+- **TypeScript** gives you the compile-time safety you're used to; props and API types are checked, and the generated client means the API's types match the C# DTOs.
+
+### 19.2 Resources (check that links are current)
+1. **react.dev "Learn React"** (the official tutorial and guides). Start here. Do the tic-tac-toe tutorial, then "Thinking in React", "Managing State" and "Escape Hatches".
+2. **react.dev: "You Might Not Need an Effect"**, the single most useful page for avoiding the usual React mistakes.
+3. **TypeScript Handbook** (typescriptlang.org/docs), for a quick refresher on generics, unions and narrowing, plus the React-specific "React TypeScript Cheatsheet" community guide.
+4. **TanStack Query docs** (tanstack.com/query), especially "Important Defaults", "Queries", "Mutations" and "Query Invalidation". TkDodo's "Practical React Query" blog series explains the patterns this project uses.
+5. **React Router docs** (reactrouter.com), for the router in library/SPA mode, search params and protected routes.
+6. **Tailwind CSS docs** (tailwindcss.com/docs) and **shadcn/ui docs** (ui.shadcn.com), covering installation for Vite, components, theming and the CLI.
+7. **React Hook Form** (react-hook-form.com) and **Zod** (zod.dev), for the forms pattern used here.
+8. **Vite guide** (vite.dev/guide), for how the dev server, proxy and build work.
+9. **Testing Library** (testing-library.com) and **Playwright** (playwright.dev), for the test approach: test behavior the way a user sees it, not implementation details.
+10. Optional: a paid structured course if you prefer video. Choose one that teaches current React (function components and hooks, not classes).
+
+### 19.3 How to learn from this codebase
+- Read one feature end to end: the library page. Follow the route component, its query hook, the generated API call, and the card component.
+- Ask Claude Code to explain any pattern the first time it appears. `docs/learning-react.md` should capture those explanations, linked to the files where they occur.
+- Make small changes yourself (add a field to the card, add a filter) before asking for larger ones. The URL-driven filter flow is a good first exercise.
+- If a React behavior surprises you, suspect state, effects or keys first.
+
+## 20. Open Items to Revisit
+
+- Whether edition corrections should become per-library overrides, and when (section 5.4).
+- Whether to add email delivery for invitations.
+- Whether to add Postgres row-level security when the second library goes live.
+- Which free dashboard template or shadcn blocks to use for the shell; choose at implementation start.
+- Series support and import from existing lists, if you have one.
+- Currency handling beyond a single default currency.
+- Whether to add camera-based scanning (and an installable PWA) once the core works; it requires HTTPS (section 8.6).
+- A quick "Do I already own this?" scan mode for use in a bookstore, which would need phone access outside the home network.

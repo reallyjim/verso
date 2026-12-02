@@ -1,0 +1,44 @@
+using Microsoft.Extensions.Options;
+
+namespace Verso.Api.Configuration;
+
+/// <summary>
+/// Fails fast at startup, listing every missing or invalid variable by name.
+/// It never includes values in its messages, so secrets cannot leak into logs.
+/// </summary>
+public sealed class VersoSettingsValidator : IValidateOptions<VersoSettings>
+{
+    public ValidateOptionsResult Validate(string? name, VersoSettings options)
+    {
+        var failures = new List<string>();
+
+        if (options.DatabaseConnection is null)
+        {
+            Require(options.PostgresDb, VersoSettings.PostgresDbKey, failures, " (or set DATABASE_CONNECTION)");
+            Require(options.PostgresUser, VersoSettings.PostgresUserKey, failures, " (or set DATABASE_CONNECTION)");
+            Require(options.PostgresPassword, VersoSettings.PostgresPasswordKey, failures, " (or set DATABASE_CONNECTION)");
+        }
+
+        Require(options.AppBaseUrl, VersoSettings.AppBaseUrlKey, failures);
+        Require(options.OpenLibraryUserAgent, VersoSettings.OpenLibraryUserAgentKey, failures);
+
+        if (options.AppBaseUrl.Length > 0
+            && !(Uri.TryCreate(options.AppBaseUrl, UriKind.Absolute, out var uri)
+                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)))
+        {
+            failures.Add($"{VersoSettings.AppBaseUrlKey} must be an absolute http(s) URL, for example http://localhost:8080.");
+        }
+
+        return failures.Count == 0
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail(failures.Select(f => $"Configuration error: {f}"));
+    }
+
+    private static void Require(string? value, string key, List<string> failures, string hint = "")
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            failures.Add($"Required environment variable {key} is missing{hint}. See .env.example.");
+        }
+    }
+}

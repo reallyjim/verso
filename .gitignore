@@ -1,0 +1,15 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / client build output
+node_modules/
+client/dist/
+src/Verso.Api/wwwroot/
+
+# Secrets and local data
+.env
+*.log
