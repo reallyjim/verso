@@ -1,15 +1,100 @@
-# .NET
-bin/
-obj/
-*.user
-.vs/
-TestResults/
+# ---------------------------------------------------------------
+# Secrets and local configuration
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.key
+secrets.json
 
-# Node / client build output
-node_modules/
-client/dist/
+# Local data (Compose bind mounts, covers, database dumps)
+/data/
+*.dump
+*.sql.gz
+
+# ---------------------------------------------------------------
+# .NET
+# ---------------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.log
+TestResults/
+*.trx
+coverage/
+coverage.*.xml
+*.coverage
+*.coveragexml
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.DotSettings.user
+BenchmarkDotNet.Artifacts/
+project.lock.json
+*.nupkg
+*.snupkg
+.nuget/
+
+# The compiled SPA is copied into wwwroot by the Docker build; never commit it
 src/Verso.Api/wwwroot/
 
-# Secrets and local data
-.env
-*.log
+# ---------------------------------------------------------------
+# Node / Vite / React client
+# ---------------------------------------------------------------
+node_modules/
+client/dist/
+client/dist-ssr/
+client/.vite/
+client/coverage/
+*.tsbuildinfo
+.eslintcache
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Playwright
+client/test-results/
+client/playwright-report/
+client/blob-report/
+client/playwright/.cache/
+client/e2e/.auth/
+
+# Generated API client: COMMITTED on purpose (docs/SPEC.md 15.2).
+# The OpenAPI document written during the build is a build artifact.
+/openapi/*.tmp.json
+
+# ---------------------------------------------------------------
+# IDEs and editors
+# ---------------------------------------------------------------
+.idea/
+*.swp
+*.swo
+*~
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# ---------------------------------------------------------------
+# OS files
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------------------------------------------------------------
+# Claude Code (personal settings stay local; shared settings.json is kept)
+# ---------------------------------------------------------------
+.claude/settings.local.json
+CLAUDE.local.md
