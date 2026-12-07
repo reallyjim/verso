@@ -24,7 +24,7 @@ public static class ExportEndpoints
     }
 
     /// <param name="fileFormat">
-    /// Json (default) or Csv. Not called "format", as docs/SPEC.md 11.2 has it: that name is the book format
+    /// Json (default) or Csv (docs/SPEC.md 11.2 and 13). Not called "format": that name is the book format
     /// filter, which export takes like the list does.
     /// </param>
     private static async Task<FileContentHttpResult> Export(

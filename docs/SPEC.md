@@ -292,7 +292,7 @@ Live camera scanning in the browser requires a secure context (HTTPS, or `localh
 | Facets | `GET /api/facets` (authors, tags, locations, formats for filter controls) |
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover` |
-| Export | `GET /api/export?format=json|csv` plus the same filter parameters as the list |
+| Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
 | Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
 
@@ -378,6 +378,7 @@ Destructive actions (delete copy, revoke invitation, disable user) require a con
 - **JSON:** one document with `exportedAt`, `schemaVersion`, and an array of copies each embedding its edition, authors and tags.
 - **CSV:** one row per copy with flattened columns; multiple authors and tags joined with `;`. Correct CSV escaping, UTF-8 with BOM for spreadsheet compatibility.
 - Exports are always scoped to the current library. The client triggers a normal download of the API response. A "current filters only" option passes the same filter parameters as the list endpoint.
+- The file type is chosen with `fileFormat` (`Json` or `Csv`), not `format`: `format` is the list's book-format filter, which export also accepts.
 
 ## 14. Configuration (`.env`)
 
