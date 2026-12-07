@@ -31,5 +31,29 @@ public sealed class FileSystemCoverStorage(string root) : ICoverStorage
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Fails fast at startup (CLAUDE.md "Configuration") when the directory cannot be created or written,
+    /// instead of failing at the first cover. The message names COVERS_PATH and the full path it resolved to.
+    /// </summary>
+    public static void EnsureWritable(string root)
+    {
+        var fullPath = Path.GetFullPath(root);
+        try
+        {
+            Directory.CreateDirectory(fullPath);
+            var probe = Path.Combine(fullPath, $".write-check-{Guid.NewGuid():N}");
+            File.WriteAllBytes(probe, []);
+            File.Delete(probe);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException(
+                $"Configuration error: COVERS_PATH is \"{fullPath}\", which the app cannot create or write to " +
+                $"({exception.Message}). Set COVERS_PATH to a writable folder; for local development, add it to " +
+                ".env (see .env.example). In Docker Compose it is the covers volume.",
+                exception);
+        }
+    }
+
     private string PathOf(Guid id) => Path.Combine(root, $"{id:N}.jpg");
 }

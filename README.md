@@ -89,6 +89,10 @@ dotnet watch --project src/Verso.Api      # API on http://localhost:5259 (launch
 cd client && npm install && npm run dev   # SPA on http://localhost:5173 with hot reload
 ```
 
+Set `COVERS_PATH` in `.env` to a folder you can write (for example `~/verso-data/covers`, written out as a
+full path): the default `/data/covers` is meant for the Docker image, and the API refuses to start if it
+cannot write to the covers folder.
+
 Vite proxies `/api` and `/healthz` to the API, so the browser sees one origin, as in production. If the
 API runs elsewhere, set `VERSO_API_URL` before `npm run dev`.
 

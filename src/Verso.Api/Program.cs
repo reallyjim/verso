@@ -42,6 +42,7 @@ var settingsOptions = builder.Services
 if (!generatingOpenApiDocument)
 {
     settingsOptions.ValidateOnStart();
+    builder.Services.AddHostedService<CoversDirectoryCheck>();
     builder.Services.AddHostedService<AdminBootstrapper>();
 }
 

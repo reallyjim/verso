@@ -43,6 +43,28 @@ public class StartupTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task Startup_fails_fast_when_the_covers_folder_cannot_be_written()
+    {
+        // A path below a regular file can never be created, whoever runs the tests.
+        var file = Path.GetTempFileName();
+        try
+        {
+            var settings = VersoApiFactory.ValidSettings(ConnectionString);
+            settings["COVERS_PATH"] = Path.Combine(file, "covers");
+            await using var factory = new VersoApiFactory(settings);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+            Assert.Contains("COVERS_PATH", ex.Message);
+            Assert.Contains(Path.Combine(file, "covers"), ex.Message);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public async Task Startup_error_does_not_leak_secret_values()
     {
         var settings = VersoApiFactory.ValidSettings(ConnectionString);
