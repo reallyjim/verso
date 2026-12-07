@@ -3,13 +3,13 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (i) complete: skeletons, configuration, health check, the SPA served by the API,
-the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
-books (the library page, book detail, and adding, editing and deleting books by hand), adding a book by
-ISBN lookup (Open Library, with Google Books as an optional fallback), covers (downloaded from the
-provider, or your own photo of a copy), search, filters and sort on the library page, with the view
-kept in the URL, bulk add with a handheld barcode scanner, and export to JSON or CSV. Admin screens and
-hardening come next.
+**Status:** all v1 slices, (a) to (j), are complete: skeletons, configuration, health check, the SPA
+served by the API, the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin
+bootstrap, invitations), books (the library page, book detail, and adding, editing and deleting books by
+hand), adding a book by ISBN lookup (Open Library, with Google Books as an optional fallback), covers
+(downloaded from the provider, or your own photo of a copy), search, filters and sort on the library page
+with the view kept in the URL, bulk add with a handheld barcode scanner, export to JSON or CSV, and the
+admin screens for users and invitations, plus running behind an HTTPS reverse proxy and backups.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -91,10 +91,15 @@ images are not included (they are referenced by ID); back them up with the `cove
 - **First run:** when the database has no users, startup creates an Admin from `ADMIN_EMAIL` and
   `ADMIN_INITIAL_PASSWORD` (at least 12 characters) and stops with a clear error if they are missing. The
   admin must choose a new password at first sign-in. Afterwards the two variables are ignored.
-- **Invitations:** Verso is invite-only. An admin creates an invitation with
-  `POST /api/admin/invitations` (`{ "email": "...", "role": "Member" }`); the response holds a one-time
-  link, valid for 7 days, to send to the person yourself (there is no email delivery). The admin screens
-  arrive in slice (j). Inviting the same email again revokes the earlier link.
+- **Invitations:** Verso is invite-only. On **Admin → Invitations** an admin enters an email address and a
+  role (Member or Admin) and gets a one-time link, valid for 7 days, to send to the person themselves
+  (there is no email delivery). The link is shown only once; **Copy link** needs HTTPS or localhost, and
+  on plain http the button selects the link for Ctrl+C. Inviting the same email again revokes the earlier
+  link, and an unused link can be revoked from the list.
+- **Users:** **Admin → Users** lists every account. **Disable** stops a user from signing in and ends their
+  sessions within 5 minutes (when the session is next checked); their books are kept. **Enable** undoes it.
+  An admin cannot disable their own account or the last admin who can still sign in. The admin pages are
+  hidden from members, and the API refuses them with 403 regardless.
 - **Sessions:** an HttpOnly cookie, sliding 7 days, never longer than 30 days. Passwords lock for 15
   minutes after 5 failed attempts.
 - **Anti-forgery:** every POST/PUT/PATCH/DELETE under `/api` needs the `X-XSRF-TOKEN` header, copied from
@@ -168,6 +173,66 @@ In Development the live document is also served at `/openapi/v1.json`.
 docker compose up --build                 # app on http://localhost:8080, health at /healthz
 ```
 
+The container runs as a non-root user with `no-new-privileges`, restarts unless stopped, and logs one
+line per request (method, path, status, duration; never query strings, headers or bodies).
+
+### Behind a reverse proxy (HTTPS)
+To use Verso beyond your own machine, put it behind a reverse proxy that terminates HTTPS (Caddy, nginx,
+Traefik) and forwards to `app:8080`, and set `APP_BASE_URL` to the public `https://` address (invitation
+links are built from it). The proxy must send `X-Forwarded-Proto` and `X-Forwarded-For`; Verso then
+marks its cookies `Secure` and sends `Strict-Transport-Security`. Caddy and Traefik send these headers by
+default; for nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    client_max_body_size 6m;   # cover photos are at most 5 MB
+}
+```
+
+Forwarded headers are trusted only from the same machine and private networks (127.0.0.0/8, 10.0.0.0/8,
+172.16.0.0/12, 192.168.0.0/16, ::1, fc00::/7), which covers a proxy on the Docker network or the home LAN.
+A proxy on a public address is not supported without changing `ReverseProxy.TrustedNetworks`.
+
+## Backup and restore
+A backup is two things: the **database** (books, editions, users, invitations) and the **covers volume**
+(the images). Take both at the same time so they match, keep copies off the machine, and try a restore now
+and then. The commands use throwaway containers, so nothing needs installing; run them from the folder
+where the backups should go. The database is the external server from `.env` (`192.168.1.76`, database
+`verso`, user `verso_app`; each command asks for its password). Use a `postgres` image whose major version
+is at least the server's (`SELECT version();`).
+
+```bash
+# Back up
+docker run --rm -it -v "$PWD:/backup" postgres:17-alpine \
+  pg_dump -h 192.168.1.76 -U verso_app -d verso -Fc -f /backup/verso-$(date +%F).dump
+docker run --rm -v verso_covers:/data/covers:ro -v "$PWD:/backup" alpine \
+  tar czf /backup/verso-covers-$(date +%F).tar.gz -C /data/covers .
+```
+
+```bash
+# Restore (replaces what is there now; stop the app first)
+docker compose stop app
+docker run --rm -it -v "$PWD:/backup" postgres:17-alpine \
+  pg_restore -h 192.168.1.76 -U verso_app -d verso --clean --if-exists --no-owner /backup/verso-2026-12-07.dump
+docker run --rm -v verso_covers:/data/covers -v "$PWD:/backup" alpine sh -c \
+  'rm -rf /data/covers/* && tar xzf /backup/verso-covers-2026-12-07.tar.gz -C /data/covers && chown -R 1654:1654 /data/covers'
+docker compose start app
+```
+
+If `verso_app` is not a superuser, `pg_restore` may report errors about the `pg_trgm` extension (it cannot
+drop or recreate it); the extension is still there, so those can be ignored. Any other error means the
+restore is incomplete.
+
+`verso_covers` is the Compose volume (project `verso`, volume `covers`); `docker volume ls` shows it. 1654
+is the non-root user the app runs as. A backup made by an older version restores into a newer one: start
+the app (or run `docker compose run --rm migrate`) after restoring, and pending migrations are applied.
+The JSON export (above) is a readable extra copy of your books, but it is not a backup: it holds no users,
+and Verso cannot import it.
+
 ## Tests
 ```bash
 dotnet build
@@ -190,7 +255,7 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in, book, search, lookup, bulk-add and export tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`,
+The sign-in, admin, book, search, lookup, bulk-add and export tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
 `e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web

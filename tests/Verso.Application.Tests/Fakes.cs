@@ -59,6 +59,18 @@ internal sealed class FakeUserAccounts : IUserAccounts
         Users.Add((id, email, role, mustChangePassword));
         return Task.FromResult(id);
     }
+
+    public Task<PagedResult<UserSummary>> ListAsync(Paging paging, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+
+    public Task<UserSummary?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+
+    public Task<int> CountEnabledAdminsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+
+    public Task SetDisabledAsync(Guid id, DateTimeOffset? disabledAt, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
 }
 
 internal sealed class FakeLibraries : ILibraryRepository

@@ -51,25 +51,14 @@ test('logging out and back in with the new password', async ({ page }) => {
 })
 
 test('an invitation link creates an account once', async ({ page, browser }) => {
-  // The admin screens arrive in a later slice; create the invitation through the API, as the SPA would.
   await page.goto('/login')
   await signIn(page, adminEmail, newPassword)
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
   const invitee = `reader-${String(Date.now())}@verso.test`
-  const link = await page.evaluate(async (email) => {
-    const token = decodeURIComponent(
-      document.cookie
-        .split('; ')
-        .find((c) => c.startsWith('XSRF-TOKEN='))
-        ?.slice(11) ?? '',
-    )
-    const response = await fetch('/api/admin/invitations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
-      body: JSON.stringify({ email, role: 'Member' }),
-    })
-    return ((await response.json()) as { link: string }).link
-  }, invitee)
+  await page.getByRole('link', { name: 'Invitations' }).click()
+  await page.getByLabel('Email address').fill(invitee)
+  await page.getByRole('button', { name: 'Create invitation' }).click()
+  const link = await page.getByLabel('Invitation link').inputValue()
   const path = new URL(link).pathname + new URL(link).search
 
   // The invitee, in a separate browser session.

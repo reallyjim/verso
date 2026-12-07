@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Identity;
 using Verso.Api.Auth;
 using Verso.Application.Accounts;
@@ -28,7 +29,8 @@ public static class AuthEndpoints
 
         group.MapGet("/antiforgery", IssueAntiforgeryToken).AllowAnonymous().WithName("GetAntiforgeryToken");
         group.MapPost("/login", Login).AllowAnonymous().WithName("Login").ProducesProblem(StatusCodes.Status401Unauthorized);
-        group.MapGet("/invitations/{token}", CheckInvitation).AllowAnonymous().WithName("CheckInvitation");
+        // The token is in the path, so this request is never logged (Program.cs, HTTP logging).
+        group.MapGet("/invitations/{token}", CheckInvitation).AllowAnonymous().WithName("CheckInvitation").WithHttpLogging(HttpLoggingFields.None);
         group.MapPost("/accept-invite", AcceptInvite).AllowAnonymous().WithName("AcceptInvite")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 

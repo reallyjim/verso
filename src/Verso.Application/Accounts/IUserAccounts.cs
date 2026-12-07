@@ -1,3 +1,4 @@
+using Verso.Application.Common;
 using Verso.Domain.Accounts;
 
 namespace Verso.Application.Accounts;
@@ -20,7 +21,25 @@ public interface IUserAccounts
     /// password does not meet the policy. Saves immediately.
     /// </summary>
     Task<Guid> CreateAsync(string email, string password, UserRole role, bool mustChangePassword, CancellationToken cancellationToken);
+
+    /// <summary>Every account, ordered by email address.</summary>
+    Task<PagedResult<UserSummary>> ListAsync(Paging paging, CancellationToken cancellationToken);
+
+    Task<UserSummary?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>How many admins can still sign in.</summary>
+    Task<int> CountEnabledAdminsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Disables the account (<paramref name="disabledAt"/> set) or enables it (null). Disabling also changes
+    /// the security stamp, which ends the user's sessions. Saves immediately.
+    /// </summary>
+    Task SetDisabledAsync(Guid id, DateTimeOffset? disabledAt, CancellationToken cancellationToken);
 }
+
+/// <summary>An account as the admin pages list it. A disabled user cannot sign in.</summary>
+public sealed record UserSummary(
+    Guid Id, string Email, UserRole Role, DateTimeOffset CreatedAt, DateTimeOffset? DisabledAt, bool MustChangePassword);
 
 /// <summary>The signed-in user, for use cases that record who did something.</summary>
 public interface ICurrentUser

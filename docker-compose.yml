@@ -21,6 +21,10 @@ services:
       - "8080:8080"
     volumes:
       - covers:/data/covers
+    restart: unless-stopped
+    # The process can never gain more privileges than the non-root user it starts as.
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       migrate:
         condition: service_completed_successfully

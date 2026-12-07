@@ -10,6 +10,13 @@ export const member: Me = {
   mustChangePassword: false,
 }
 
+export const admin: Me = {
+  id: '0193a4d2-0000-7000-8000-0000000000a1',
+  email: 'admin@verso.test',
+  roles: ['Admin'],
+  mustChangePassword: false,
+}
+
 export function problem(status: number, body: Record<string, unknown>) {
   return HttpResponse.json(
     { status, ...body },

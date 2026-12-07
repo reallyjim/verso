@@ -28,4 +28,6 @@ test('the health check answers', async ({ request }) => {
 
   expect(response.ok()).toBe(true)
   expect(await response.text()).toBe('Healthy')
+  // Kestrel's "Server" header is switched off (Program.cs).
+  expect(response.headers().server).toBeUndefined()
 })

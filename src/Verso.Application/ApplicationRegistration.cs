@@ -18,6 +18,9 @@ public static class ApplicationRegistration
         services.AddScoped<RevokeInvitation>();
         services.AddScoped<CheckInvitation>();
         services.AddScoped<AcceptInvitation>();
+        services.AddScoped<ListUsers>();
+        services.AddScoped<DisableUser>();
+        services.AddScoped<EnableUser>();
 
         services.AddScoped<EditionWriter>();
         services.AddScoped<TagResolver>();

@@ -444,3 +444,32 @@ page and reading `total`. It is the same `useCopyList` hook as the library page,
 request, so it gets its own cache entry and the same loading and error handling.
 - Docs: https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
 - Example: `client/src/routes/ExportPage.tsx`
+
+## Slice (j): admin screens
+
+### A guard for a group of routes: `RequireAdmin`
+The two admin pages sit under one parent route, `path: 'admin'`, whose element is `RequireAdmin`. Like an
+`[Authorize(Roles = "Admin")]` attribute on a controller, it applies to every child: it renders `<Outlet />`
+for admins and an "Admins only" message for everyone else. It reads the role from the same `useMe` query
+`RequireAuth` already loaded, so no extra request is made. The sidebar hides the admin links with the same
+check. This is only courtesy: the API refuses admin endpoints to members with 403 whatever the UI shows.
+- Docs: https://reactrouter.com/start/data/routing#layout-routes
+- Examples: `client/src/features/admin/components/RequireAdmin.tsx`, `client/src/app/routes.tsx`, `client/src/app/shell/AppSidebar.tsx`
+
+### A mutation per row
+Each user row renders its own `UserActions` component, which calls `useDisableUser()` itself. Every row
+therefore has its own mutation state, so "pending" or "failed" belongs to that row and not the whole
+table. The success and error messages are passed to `mutate(id, { onSuccess, onError })` for that one
+call, because they mention the row's email. Afterwards the users list is invalidated and refetched, as
+for any other change.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/mutations#mutation-side-effects
+- Examples: `client/src/features/admin/components/UserTable.tsx`, `client/src/features/admin/hooks/useUsers.ts`
+
+### A mutation's answer kept as UI state: the invite link
+Creating an invitation returns its link, and the server never sends it again. It is not something to cache
+and refetch, so the page keeps it in `useState` after `onSuccess` and shows it until the admin leaves.
+`key={invitation.id}` on the link panel gives each new invitation a fresh panel, so "Copied" from the last
+one does not carry over. The clipboard API needs HTTPS or localhost (`window.isSecureContext`); otherwise
+the button selects the text for the user to copy.
+- Docs: https://react.dev/learn/preserving-and-resetting-state#option-2-resetting-state-with-a-key, https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText
+- Examples: `client/src/routes/AdminInvitationsPage.tsx`, `client/src/features/admin/components/InviteLink.tsx`

@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { AppShell } from '@/app/shell/AppShell'
+import { RequireAdmin } from '@/features/admin/components/RequireAdmin'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { RouteErrorPage } from '@/routes/RouteErrorPage'
 
@@ -55,6 +56,24 @@ export const createRoutes = (): RouteObject[] => [
               {
                 path: 'export',
                 lazy: { Component: async () => (await import('@/routes/ExportPage')).ExportPage },
+              },
+              {
+                // Guards both admin pages; the API checks the role again on every request.
+                path: 'admin',
+                element: <RequireAdmin />,
+                children: [
+                  {
+                    path: 'users',
+                    lazy: { Component: async () => (await import('@/routes/AdminUsersPage')).AdminUsersPage },
+                  },
+                  {
+                    path: 'invitations',
+                    lazy: {
+                      Component: async () =>
+                        (await import('@/routes/AdminInvitationsPage')).AdminInvitationsPage,
+                    },
+                  },
+                ],
               },
               {
                 path: '*',

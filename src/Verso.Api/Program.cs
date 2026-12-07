@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using DotNetEnv;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.Options;
 using Verso.Api.Auth;
 using Verso.Api.Configuration;
@@ -35,6 +36,9 @@ if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), 
 }
 
 var builder = WebApplication.CreateBuilder(args);
+
+// No "Server: Kestrel" header: it tells an attacker what to probe for and helps no one else.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 var settingsOptions = builder.Services
     .AddOptions<VersoSettings>()
@@ -83,6 +87,16 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddOpenApi();
 
 builder.Services.AddHealthChecks();
+builder.Services.AddVersoReverseProxySupport();
+
+// One log line per request: method, path, status and time taken. Not the query string, headers or bodies,
+// which can hold tokens, passwords and personal data. Endpoints with a secret in the path opt out.
+builder.Services.AddHttpLogging(options =>
+{
+    options.LoggingFields = HttpLoggingFields.RequestMethod | HttpLoggingFields.RequestPath |
+        HttpLoggingFields.ResponseStatusCode | HttpLoggingFields.Duration;
+    options.CombineLogs = true;
+});
 
 var app = builder.Build();
 
@@ -99,6 +113,14 @@ if (app.Environment.IsDevelopment() && !generatingOpenApiDocument)
     await app.Services.MigrateDatabaseAsync(CancellationToken.None);
 }
 
+// First, so everything after it sees the scheme and client address the browser used (ReverseProxy).
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    // Strict-Transport-Security on HTTPS responses (never on plain HTTP, nor for localhost).
+    app.UseHsts();
+}
+
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -109,10 +131,12 @@ app.UseSpaStaticFiles();
 // Routing must come after the static files. Otherwise the SPA fallback endpoint matches every path first
 // and the static file middleware, which skips requests that already have an endpoint, never serves /assets.
 app.UseRouting();
+// After routing, so it sees each endpoint's own logging settings (the invitation check opts out).
+app.UseHttpLogging();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/healthz").AllowAnonymous();
+app.MapHealthChecks("/healthz").AllowAnonymous().WithHttpLogging(HttpLoggingFields.None); // polled often; not worth a line each time
 app.MapVersoApi();
 if (app.Environment.IsDevelopment())
 {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Verso.Infrastructure.BookProviders;
 using Verso.Infrastructure.Covers;
 using Verso.Integration.Tests.BookProviders;
@@ -24,6 +25,9 @@ public sealed class VersoApiFactory(
 
     /// <summary>The stand-in for Open Library and Google Books that every provider HttpClient uses.</summary>
     public RecordedBookApis BookApis { get; } = new();
+
+    /// <summary>Everything the app logged, so tests can check that secrets never reach the logs.</summary>
+    public CapturedLogs Logs { get; } = new();
 
     public static Dictionary<string, string?> ValidSettings(string connectionString) => new()
     {
@@ -65,6 +69,7 @@ public sealed class VersoApiFactory(
         }
 
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         builder.ConfigureTestServices(services =>
         {
             if (time is not null)
