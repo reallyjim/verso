@@ -54,6 +54,8 @@ internal sealed class UnitOfWork(VersoDbContext db) : IUnitOfWork
         entry.Property(nameof(Domain.Libraries.Copy.UpdatedAt)).IsModified = true;
     }
 
+    public void DiscardChanges() => db.ChangeTracker.Clear();
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

@@ -1,4 +1,4 @@
-import { BookOpenIcon, BookPlusIcon, LibraryIcon } from 'lucide-react'
+import { BookOpenIcon, BookPlusIcon, LibraryIcon, ScanBarcodeIcon } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { NavUser } from '@/app/shell/NavUser'
 import {
@@ -18,6 +18,7 @@ import {
 const navItems = [
   { title: 'Library', to: '/', icon: LibraryIcon },
   { title: 'Add book', to: '/books/new', icon: BookPlusIcon },
+  { title: 'Bulk add', to: '/books/bulk', icon: ScanBarcodeIcon },
 ]
 
 export function AppSidebar() {

@@ -50,6 +50,8 @@ afterEach(() => {
   clearToasts()
   cleanup()
   vi.unstubAllGlobals()
+  // Saved bulk-add sessions and the mute switch must not leak from one test into the next.
+  window.localStorage.clear()
 })
 
 afterAll(() => {

@@ -11,6 +11,9 @@ public interface IUnitOfWork
     /// </summary>
     void ExpectVersion(object entity, uint version);
 
+    /// <summary>Forgets every change not yet saved, so a failed step leaves nothing behind for the next save.</summary>
+    void DiscardChanges();
+
     /// <summary>
     /// Runs <paramref name="work"/> in one database transaction: either everything it saves is committed,
     /// or nothing is (docs/SPEC.md 16, "all multi-step writes are transactional").

@@ -349,3 +349,63 @@ React Hook Form inside starts from the URL's filters every time, without any cod
 the form writes the filters into the URL and closes the panel; whether it is open is ephemeral `useState`.
 - Docs: https://www.radix-ui.com/primitives/docs/components/dialog, https://react-hook-form.com/docs/useform
 - Example: `client/src/features/library/components/FiltersSheet.tsx`
+
+## Slice (h): bulk add
+
+### Client state with `useReducer`
+The scanning queue is state the server does not know about yet, so it lives in the page, in a reducer: a
+pure function `(state, action) => newState`, like an event-sourced aggregate's `Apply`. Components
+`dispatch({ type: 'isbn', isbn13, at })`; all the rules (a double trigger within a second is ignored, a
+later rescan adds a copy, quantities stay 1 to 20) are in one place and tested without React. Time is
+passed in with the action (`at`), so the reducer stays pure, much as you would inject a `TimeProvider`.
+- Docs: https://react.dev/reference/react/useReducer, https://react.dev/learn/extracting-state-logic-into-a-reducer
+- Examples: `client/src/features/bulk-add/session.ts`, `client/src/features/bulk-add/hooks/useBulkSession.ts`
+
+### Persisting state to local storage
+`useReducer`'s third argument reads local storage once, on the first render; an effect writes the
+session back whenever it changes. Writing to storage is talking to something outside React, which is what
+effects are for. Only the ISBNs, quantities and defaults are stored; lookup results are server data and
+are fetched again.
+- Docs: https://react.dev/reference/react/useReducer#avoiding-recreating-the-initial-state
+- Example: `client/src/features/bulk-add/hooks/useBulkSession.ts`
+
+### A query per row: `useQueries`
+Each queued ISBN has its own lookup query, with the same key as the single-book lookup page, so the two
+share the cache. `useQueries` takes a list that can grow and shrink and returns one result per entry. The
+row's status ("Found", "Already owned", ...) is computed from the row and its query during render, never
+stored. A small limiter in the query function keeps three requests in flight at most.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/reference/useQueries
+- Examples: `client/src/features/bulk-add/hooks/useQueueLookups.ts`, `client/src/features/bulk-add/row-status.ts`
+
+### Keeping focus with a ref
+The scan input must have focus whenever a scan arrives. The page holds a ref to it and calls `focus()`
+after each action, unless the user is typing in another field or a dialog is open. Dialogs return focus to
+the input through Radix's `onCloseAutoFocus`. There are no global key listeners: a scanner is a keyboard,
+so an ordinary input and a form submit handle it.
+- Docs: https://react.dev/learn/manipulating-the-dom-with-refs
+- Example: `client/src/routes/BulkAddPage.tsx` (`refocus`)
+
+### An effect for a side effect: the scan tones
+A tone plays when a new scan is accepted or its lookup finishes. The effect depends on two plain values,
+the scan's sequence number and its status, so it runs only when one of them changes, never on an unrelated
+re-render. The sound itself comes from the Web Audio API (oscillators, no audio files).
+- Docs: https://react.dev/learn/synchronizing-with-effects, https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API
+- Examples: `client/src/routes/BulkAddPage.tsx`, `client/src/features/bulk-add/tones.ts`
+
+### A store outside React: `useSyncExternalStore` for the mute switch
+The mute switch lives in local storage. `useSyncExternalStore(subscribe, getSnapshot)` lets components read
+it and re-render when it changes, like binding to an `INotifyPropertyChanged` source.
+- Docs: https://react.dev/reference/react/useSyncExternalStore
+- Example: `client/src/features/bulk-add/hooks/useMuted.ts`
+
+### Watching a form without re-rendering: `form.subscribe`
+The session defaults have no Apply button: every change goes into the session. `form.subscribe` calls back
+on each change; subscribing is done in an effect whose cleanup unsubscribes.
+- Docs: https://react-hook-form.com/docs/useform/subscribe
+- Example: `client/src/features/bulk-add/components/SessionDefaultsPanel.tsx`
+
+### Controlled components you can reuse: `TagsInput`
+The tag editor was split into `TagsInput` (takes `value` and `onChange`, knows nothing about forms) and the
+book form's `TagsField` (a `<Controller>` around it). The session defaults use the same `TagsInput`.
+- Docs: https://react.dev/learn/sharing-state-between-components#controlled-and-uncontrolled-components
+- Example: `client/src/features/books/components/TagsField.tsx`

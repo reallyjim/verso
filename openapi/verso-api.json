@@ -725,6 +725,56 @@
         }
       }
     },
+    "/api/copies/batch": {
+      "post": {
+        "tags": [
+          "Copies"
+        ],
+        "operationId": "CreateCopiesBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCopiesBatchCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCopiesBatchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/editions/{id}": {
       "get": {
         "tags": [
@@ -1425,6 +1475,75 @@
           }
         }
       },
+      "BatchCopyItem": {
+        "required": [
+          "editionId",
+          "quantity",
+          "copy"
+        ],
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copy": {
+            "$ref": "#/components/schemas/CopyInput"
+          }
+        }
+      },
+      "BatchItemResult": {
+        "required": [
+          "index",
+          "editionId",
+          "status",
+          "copyIds",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BatchItemStatus"
+          },
+          "copyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "BatchItemStatus": {
+        "enum": [
+          "Created",
+          "Failed"
+        ]
+      },
       "BookFormat": {
         "enum": [
           "Hardcover",
@@ -1802,6 +1921,39 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CreateCopiesBatchCommand": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchCopyItem"
+            }
+          }
+        }
+      },
+      "CreateCopiesBatchResult": {
+        "required": [
+          "items",
+          "copiesCreated"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchItemResult"
+            }
+          },
+          "copiesCreated": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

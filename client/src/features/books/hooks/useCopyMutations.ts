@@ -6,6 +6,8 @@ import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
 
 type CreateCopyCommand = components['schemas']['CreateCopyCommand']
 type UpdateCopyCommand = components['schemas']['UpdateCopyCommand']
+type CreateCopiesBatchCommand = components['schemas']['CreateCopiesBatchCommand']
+type EditionInput = components['schemas']['EditionInput']
 
 /**
  * After a change, mark the affected cached data as stale instead of editing the cache by hand
@@ -29,6 +31,30 @@ export function useCreateCopy() {
   return useMutation({
     mutationFn: (body: CreateCopyCommand) => unwrap(api.POST('/api/copies', { body })),
     onSuccess: invalidate,
+  })
+}
+
+/**
+ * Saves a bulk-add session (POST /api/copies/batch). The answer reports each item, saved or not; the page
+ * uses it to update the queue. Everything that shows books is invalidated, as for a single add.
+ */
+export function useCreateCopiesBatch() {
+  const invalidate = useInvalidateBooks()
+  return useMutation({
+    mutationFn: (body: CreateCopiesBatchCommand) => unwrap(api.POST('/api/copies/batch', { body })),
+    onSuccess: invalidate,
+  })
+}
+
+/**
+ * Adds an edition to the catalog by hand, without a copy (bulk add's "Enter manually": the copy is created
+ * later, with the session). Lookups are invalidated, so the ISBN's lookup now finds the new edition.
+ */
+export function useCreateEdition() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: EditionInput) => unwrap(api.POST('/api/editions', { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
   })
 }
 

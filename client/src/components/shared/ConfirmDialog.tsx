@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
   description: string
   confirmLabel: string
   onConfirm: () => void
+  /** Where focus goes when the dialog closes; by default, back to the button that opened it. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /**
@@ -25,11 +27,18 @@ interface ConfirmDialogProps {
  * starts on Cancel, closes on Escape and returns focus to the trigger, so keyboard users are safe by default.
  * The dialog keeps its own open/closed state; nothing outside needs to know.
  */
-export function ConfirmDialog({ trigger, title, description, confirmLabel, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  trigger,
+  title,
+  description,
+  confirmLabel,
+  onConfirm,
+  onCloseAutoFocus,
+}: ConfirmDialogProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

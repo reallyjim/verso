@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copies/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateCopiesBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions/{id}": {
         parameters: {
             query?: never;
@@ -300,6 +316,26 @@ export interface components {
             token: string;
             password: string;
         };
+        BatchCopyItem: {
+            /** Format: uuid */
+            editionId: string;
+            /** Format: int32 */
+            quantity: number;
+            copy: components["schemas"]["CopyInput"];
+        };
+        BatchItemResult: {
+            /** Format: int32 */
+            index: number;
+            /** Format: uuid */
+            editionId: string;
+            status: components["schemas"]["BatchItemStatus"];
+            copyIds: string[];
+            errors: null | {
+                [key: string]: string[];
+            };
+        };
+        /** @enum {unknown} */
+        BatchItemStatus: "Created" | "Failed";
         /** @enum {unknown} */
         BookFormat: "Hardcover" | "Paperback" | "MassMarketPaperback" | "Ebook" | "Audiobook" | null;
         ChangePasswordRequest: {
@@ -387,6 +423,14 @@ export interface components {
             coverImageId: null | string;
             /** Format: date-time */
             createdAt: string;
+        };
+        CreateCopiesBatchCommand: {
+            items: components["schemas"]["BatchCopyItem"][];
+        };
+        CreateCopiesBatchResult: {
+            items: components["schemas"]["BatchItemResult"][];
+            /** Format: int32 */
+            copiesCreated: number;
         };
         CreateCopyCommand: {
             copy: components["schemas"]["CopyInput"];
@@ -1102,6 +1146,48 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCopiesBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCopiesBatchCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateCopiesBatchResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

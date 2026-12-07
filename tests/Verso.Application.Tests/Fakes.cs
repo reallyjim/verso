@@ -83,6 +83,10 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
     {
     }
 
+    public void DiscardChanges()
+    {
+    }
+
     // Transactions are the database's job; the integration tests check that a failure rolls back.
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
 }

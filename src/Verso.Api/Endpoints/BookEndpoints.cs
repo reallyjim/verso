@@ -19,6 +19,7 @@ public static class BookEndpoints
         group.MapGet("/", ListCopies).WithName("ListCopies");
         group.MapGet("/{id:guid}", GetCopy).WithName("GetCopy").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapPost("/", CreateCopy).WithName("CreateCopy").ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapPost("/batch", CreateCopiesBatch).WithName("CreateCopiesBatch");
         group.MapPut("/{id:guid}", UpdateCopy).WithName("UpdateCopy")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         group.MapDelete("/{id:guid}", DeleteCopy).WithName("DeleteCopy").ProducesProblem(StatusCodes.Status404NotFound);
@@ -61,6 +62,10 @@ public static class BookEndpoints
         var copy = await createCopy.HandleAsync(command, cancellationToken);
         return TypedResults.Created($"/api/copies/{copy.Id}", copy);
     }
+
+    private static async Task<Ok<CreateCopiesBatchResult>> CreateCopiesBatch(
+        CreateCopiesBatchCommand command, CreateCopiesBatch createCopiesBatch, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await createCopiesBatch.HandleAsync(command, cancellationToken));
 
     private static async Task<Ok<CopyDto>> UpdateCopy(
         Guid id, UpdateCopyCommand command, UpdateCopy updateCopy, CancellationToken cancellationToken) =>

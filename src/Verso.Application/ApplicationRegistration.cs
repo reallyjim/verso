@@ -24,6 +24,7 @@ public static class ApplicationRegistration
         services.AddScoped<GetCopy>();
         services.AddScoped<ListCopies>();
         services.AddScoped<CreateCopy>();
+        services.AddScoped<CreateCopiesBatch>();
         services.AddScoped<UpdateCopy>();
         services.AddScoped<DeleteCopy>();
         services.AddScoped<ListTags>();

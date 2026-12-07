@@ -7,8 +7,8 @@ A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the f
 the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
 books (the library page, book detail, and adding, editing and deleting books by hand), adding a book by
 ISBN lookup (Open Library, with Google Books as an optional fallback), covers (downloaded from the
-provider, or your own photo of a copy), and search, filters and sort on the library page, with the view
-kept in the URL. Bulk add and export come next.
+provider, or your own photo of a copy), search, filters and sort on the library page, with the view
+kept in the URL, and bulk add with a handheld barcode scanner. Export comes next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -40,6 +40,34 @@ pixels on its longer side), which drops metadata such as a phone's GPS position;
 or WebP and at most 5 MB. Files live in `COVERS_PATH` (the `covers` volume in Docker Compose) under opaque
 IDs, and are served at `/api/covers/{id}` to signed-in users. Image handling uses
 [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT).
+
+## Bulk add and scanner setup
+`/books/bulk` (**Bulk add** in the sidebar) builds a queue from a handheld barcode scanner, typed ISBNs or a
+pasted list. Each book is looked up as it arrives (three at a time); **Save** creates the copies with the
+session defaults (location, condition, tags, reading status, where and when acquired). The queue and the
+defaults are kept in the browser, so a reload does not lose a session; they are removed after saving or
+with **Clear session**. Tones tell you the result without looking: two rising beeps for found, one longer
+beep for a book you already own, a low buzz for not found or not an ISBN. **Sound on/off** is remembered.
+
+### Scanner setup
+Any USB (with its receiver dongle) or Bluetooth handheld scanner works if it acts as a **keyboard**: it
+"types" the barcode and presses Enter. No driver, HTTPS or camera permission is needed, so it works on
+`http://localhost` and on your home network. An imager (CMOS/CCD) scanner reads glossy jackets and curved
+spines better than a basic laser one.
+
+1. **Keyboard mode.** Put the scanner in *HID keyboard* (also called USB HID or "keyboard wedge") mode, not
+   serial, SPP or "virtual COM". Most scanners default to it; otherwise scan the *USB HID* or *Bluetooth HID*
+   setup barcode in the scanner's manual.
+2. **Enter after each scan.** Enable the *CR* or *Enter* suffix (sometimes "Add CR suffix" or "Terminator:
+   CR") from the manual's setup barcodes.
+3. **EAN-13 on.** Make sure EAN-13 is enabled (it nearly always is). Turning off the 5-digit price add-on
+   (*EAN-5* or *supplemental 5*) is optional: Verso drops it either way.
+4. **Test it.** Open any text editor and scan a book. You should see 13 digits (starting 978 or 979) and the
+   cursor on a new line, or 18 digits if the scanner read the price add-on. No new line means the Enter
+   suffix is off; letters or odd characters mean the scanner's keyboard layout differs from your computer's
+   (set it to match, e.g. *US keyboard*, from the manual).
+5. On **Bulk add**, the cursor is already in the scan field; scan away. Scanning the same book again after a
+   second adds a second copy; a double read within a second is ignored.
 
 ## Accounts and sign-in
 - **First run:** when the database has no users, startup creates an Admin from `ADMIN_EMAIL` and
@@ -144,8 +172,8 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in, book, search and lookup tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`, `e2e/search.spec.ts`,
-`e2e/lookup.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+The sign-in, book, search, lookup and bulk-add tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`,
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests
