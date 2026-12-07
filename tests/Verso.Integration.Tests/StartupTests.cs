@@ -1,15 +1,15 @@
 using System.Net;
 using Microsoft.Extensions.Options;
+using Verso.Integration.Tests.Persistence;
 
 namespace Verso.Integration.Tests;
 
-public class StartupTests
+public class StartupTests(PostgresDatabase database) : ApiTestBase(database)
 {
     [Fact]
     public async Task Healthz_is_reachable_without_authentication()
     {
-        await using var factory = new VersoApiFactory();
-        using var client = factory.CreateClient();
+        using var client = Factory.CreateClient();
 
         var response = await client.GetAsync("/healthz");
 
@@ -18,20 +18,20 @@ public class StartupTests
     }
 
     [Fact]
-    public async Task Unknown_api_route_is_a_404_not_the_spa_fallback()
+    public async Task Unknown_api_route_is_a_problem_details_404_not_the_spa_fallback()
     {
-        await using var factory = new VersoApiFactory();
-        using var client = factory.CreateClient();
+        using var client = Factory.CreateClient();
 
         var response = await client.GetAsync("/api/does-not-exist");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
     public async Task Startup_fails_fast_and_names_every_missing_variable()
     {
-        await using var factory = new VersoApiFactory(new Dictionary<string, string?>());
+        await using var factory = new VersoApiFactory([]);
 
         var ex = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
 
@@ -43,25 +43,13 @@ public class StartupTests
     }
 
     [Fact]
-    public async Task Database_connection_override_replaces_the_postgres_variables()
-    {
-        var settings = VersoApiFactory.ValidSettings();
-        settings.Remove("POSTGRES_DB");
-        settings.Remove("POSTGRES_USER");
-        settings.Remove("POSTGRES_PASSWORD");
-        settings["DATABASE_CONNECTION"] = "Host=elsewhere;Database=verso";
-        await using var factory = new VersoApiFactory(settings);
-
-        using var client = factory.CreateClient();
-        var response = await client.GetAsync("/healthz");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
     public async Task Startup_error_does_not_leak_secret_values()
     {
-        var settings = VersoApiFactory.ValidSettings();
+        var settings = VersoApiFactory.ValidSettings(ConnectionString);
+        settings.Remove("DATABASE_CONNECTION");
+        settings["POSTGRES_DB"] = "verso";
+        settings["POSTGRES_USER"] = "verso";
+        settings["POSTGRES_PASSWORD"] = "not-a-real-password";
         settings["APP_BASE_URL"] = "not a url";
         await using var factory = new VersoApiFactory(settings);
 

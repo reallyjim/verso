@@ -18,8 +18,8 @@ public class LibraryIsolationTests(PostgresDatabase database)
     private async Task<(SeededLibrary A, SeededLibrary B)> SeedTwoLibrariesSharingAnEdition()
     {
         var edition = Seed.Edition();
-        var a = Seed.Library("Alice's books");
-        var b = Seed.Library("Bob's books");
+        var (a, alice) = Seed.Library("Alice's books");
+        var (b, bob) = Seed.Library("Bob's books");
         var copyA = Copy.Create(a.Id, edition.Id, new CopyDetails { Location = "Study" }, Seed.Now);
         var copyB = Copy.Create(b.Id, edition.Id, new CopyDetails { Location = "Attic" }, Seed.Now);
         var tagA = Tag.Create(a.Id, "Fantasy", Seed.Now);
@@ -28,7 +28,7 @@ public class LibraryIsolationTests(PostgresDatabase database)
         copyB.SetTags([tagB], Seed.Now);
 
         await using var db = database.CreateContext(libraryId: null);
-        db.AddRange(edition, a, b, tagA, tagB, copyA, copyB);
+        db.AddRange(alice, bob, edition, a, b, tagA, tagB, copyA, copyB);
         await db.SaveChangesAsync();
         return (new SeededLibrary(a, copyA, tagA), new SeededLibrary(b, copyB, tagB));
     }

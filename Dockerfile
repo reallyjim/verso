@@ -18,7 +18,7 @@ COPY src/Verso.Infrastructure/Verso.Infrastructure.csproj src/Verso.Infrastructu
 COPY src/Verso.Api/Verso.Api.csproj src/Verso.Api/
 RUN dotnet restore src/Verso.Api/Verso.Api.csproj
 COPY src/ src/
-RUN dotnet publish src/Verso.Api/Verso.Api.csproj -c Release -o /out --no-restore
+RUN dotnet publish src/Verso.Api/Verso.Api.csproj -c Release -o /out --no-restore -p:OpenApiGenerateDocuments=false
 
 # 3. Runtime: published API plus the SPA build in wwwroot, running as a non-root user
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

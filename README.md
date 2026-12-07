@@ -3,8 +3,9 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) and (b) complete: skeletons, configuration, health check, the SPA served by the API,
-and the Postgres schema with migrations. No sign-in or book screens yet.
+**Status:** slices (a) to (c) complete: skeletons, configuration, health check, the SPA served by the API,
+the Postgres schema with migrations, and sign-in (cookie auth, anti-forgery, admin bootstrap, invitations,
+login, accept-invite and change-password screens). No book screens yet.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -25,6 +26,19 @@ a required one is absent. `.env` is git-ignored.
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
 | `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
+
+## Accounts and sign-in
+- **First run:** when the database has no users, startup creates an Admin from `ADMIN_EMAIL` and
+  `ADMIN_INITIAL_PASSWORD` (at least 12 characters) and stops with a clear error if they are missing. The
+  admin must choose a new password at first sign-in. Afterwards the two variables are ignored.
+- **Invitations:** Verso is invite-only. An admin creates an invitation with
+  `POST /api/admin/invitations` (`{ "email": "...", "role": "Member" }`); the response holds a one-time
+  link, valid for 7 days, to send to the person yourself (there is no email delivery). The admin screens
+  arrive in slice (j). Inviting the same email again revokes the earlier link.
+- **Sessions:** an HttpOnly cookie, sliding 7 days, never longer than 30 days. Passwords lock for 15
+  minutes after 5 failed attempts.
+- **Anti-forgery:** every POST/PUT/PATCH/DELETE under `/api` needs the `X-XSRF-TOKEN` header, copied from
+  the `XSRF-TOKEN` cookie (`GET /api/auth/antiforgery` issues one). The generated client does this for you.
 
 ## Database
 Verso uses an existing Postgres server (`192.168.1.76:5432`, database `verso`, user `verso_app`); Compose
@@ -73,8 +87,17 @@ page), `src/features`, `src/components/ui` (shadcn, added with `npx shadcn@lates
 `docs/learning-react.md` explains each React concept as it is introduced.
 
 ### API client
-The typed API client will be generated from the API's OpenAPI document once the first `/api` endpoints exist
-(slice c); the command to regenerate it will be documented here.
+The client's API types are generated from the API's OpenAPI document; never edit them by hand.
+`dotnet build` writes the document to `openapi/verso-api.json`, and then:
+
+```bash
+cd client
+npm run api:generate                      # rewrites src/api/generated/schema.ts
+npm run api:check                         # regenerates and fails if anything changed (use before committing)
+```
+
+Commit both files. If a generated type is wrong, fix the endpoint's OpenAPI metadata, not the output.
+In Development the live document is also served at `/openapi/v1.json`.
 
 ## Run the full stack
 ```bash
@@ -101,4 +124,24 @@ by default:
 cd client
 npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
+```
+
+The sign-in tests (`e2e/auth.spec.ts`) change the admin's password and create accounts, so they are skipped
+unless you point them at a **throwaway** stack with a fresh database:
+
+```bash
+docker network create verso-e2e
+docker run -d --rm --name verso-e2e-db --network verso-e2e \
+  -e POSTGRES_DB=verso -e POSTGRES_USER=verso_app -e POSTGRES_PASSWORD=e2e postgres:17-alpine
+E2E_ENV="-e POSTGRES_HOST=verso-e2e-db -e POSTGRES_DB=verso -e POSTGRES_USER=verso_app -e POSTGRES_PASSWORD=e2e \
+  -e ADMIN_EMAIL=admin@e2e.test -e ADMIN_INITIAL_PASSWORD=e2e-initial-pass-1 \
+  -e APP_BASE_URL=http://localhost:18080 -e OPENLIBRARY_USER_AGENT=Verso-e2e/1.0"
+docker build -t verso .
+docker run --rm --network verso-e2e $E2E_ENV verso migrate
+docker run -d --rm --name verso-e2e-app --network verso-e2e -p 18080:8080 $E2E_ENV verso
+
+cd client && E2E_BASE_URL=http://localhost:18080 E2E_ADMIN_EMAIL=admin@e2e.test \
+  E2E_ADMIN_PASSWORD=e2e-initial-pass-1 npm run e2e
+
+docker rm -f verso-e2e-app verso-e2e-db && docker network rm verso-e2e
 ```

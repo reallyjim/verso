@@ -1,5 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Verso.Application.Accounts;
+using Verso.Application.Common;
+using Verso.Application.Libraries;
+using Verso.Infrastructure.Identity;
+using Verso.Infrastructure.Persistence.Repositories;
 
 namespace Verso.Infrastructure.Persistence;
 
@@ -11,7 +16,12 @@ public static class PersistenceRegistration
     /// </summary>
     public static IServiceCollection AddVersoPersistence(
         this IServiceCollection services, Func<IServiceProvider, string> connectionString) =>
-        services.AddDbContext<VersoDbContext>((provider, options) => Configure(options, connectionString(provider)));
+        services
+            .AddDbContext<VersoDbContext>((provider, options) => Configure(options, connectionString(provider)))
+            .AddScoped<IUnitOfWork, UnitOfWork>()
+            .AddScoped<IInvitationRepository, InvitationRepository>()
+            .AddScoped<ILibraryRepository, LibraryRepository>()
+            .AddScoped<IUserAccounts, UserAccounts>();
 
     /// <summary>The one place the database provider is configured, shared by the app, tests and design-time tools.</summary>
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>

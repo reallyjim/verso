@@ -1,12 +1,20 @@
+using System.Reflection;
+using System.Text.Json.Serialization;
 using DotNetEnv;
 using Microsoft.Extensions.Options;
+using Verso.Api.Auth;
 using Verso.Api.Configuration;
+using Verso.Api.Endpoints;
 using Verso.Api.Hosting;
-using Verso.Application.Libraries;
+using Verso.Application;
 using Verso.Infrastructure.Persistence;
 
 // `dotnet Verso.Api.dll migrate` applies database migrations and exits (docs/SPEC.md 6). Docker Compose
 // runs it as a one-off service before the app starts.
+// The build writes the OpenAPI document by starting this program inside a tool called GetDocument.Insider.
+// That run must not need configuration or touch a database, so the startup steps below skip it.
+var generatingOpenApiDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
 var migrateOnly = args.Contains("migrate", StringComparer.OrdinalIgnoreCase);
 args = args.Where(a => !a.Equals("migrate", StringComparison.OrdinalIgnoreCase)).ToArray();
 
@@ -27,18 +35,34 @@ if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), 
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services
+var settingsOptions = builder.Services
     .AddOptions<VersoSettings>()
-    .Configure<IConfiguration>((settings, configuration) => settings.Load(configuration))
-    .ValidateOnStart();
+    .Configure<IConfiguration>((settings, configuration) => settings.Load(configuration));
+if (!generatingOpenApiDocument)
+{
+    settingsOptions.ValidateOnStart();
+    builder.Services.AddHostedService<AdminBootstrapper>();
+}
+
 builder.Services.AddSingleton<IValidateOptions<VersoSettings>, VersoSettingsValidator>();
 
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddVersoPersistence(provider => provider.GetRequiredService<IOptions<VersoSettings>>().Value.ConnectionString());
+static VersoSettings Settings(IServiceProvider provider) => provider.GetRequiredService<IOptions<VersoSettings>>().Value;
 
-// No user is signed in yet, so no library is current and library-scoped data is invisible.
-// Slice (c) replaces this with the signed-in user's library.
-builder.Services.AddScoped<ICurrentLibrary>(_ => new FixedCurrentLibrary(null));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddVersoPersistence(provider => Settings(provider).ConnectionString());
+builder.Services.AddVersoApplication(provider => new Uri(Settings(provider).AppBaseUrl));
+builder.Services.AddVersoAuth();
+
+// Enums travel as strings ("Admin", not 1), in JSON and in the OpenAPI document (docs/SPEC.md 11.1).
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Errors are RFC 7807 problem details, including bare 401/403/404 responses.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// The OpenAPI document the client is generated from. Served at /openapi/v1.json in Development and
+// written to openapi/Verso.Api.json on every build (see Verso.Api.csproj).
+builder.Services.AddOpenApi();
 
 builder.Services.AddHealthChecks();
 
@@ -52,12 +76,14 @@ if (migrateOnly)
 }
 
 // Development applies migrations at startup for convenience; other environments use the migrate command.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && !generatingOpenApiDocument)
 {
     await app.Services.MigrateDatabaseAsync(CancellationToken.None);
 }
 
 app.UseSecurityHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 // The compiled SPA is copied into wwwroot by the Docker build and served from the same origin as the API.
 app.UseSpaStaticFiles();
@@ -65,8 +91,15 @@ app.UseSpaStaticFiles();
 // Routing must come after the static files. Otherwise the SPA fallback endpoint matches every path first
 // and the static file middleware, which skips requests that already have an endpoint, never serves /assets.
 app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/healthz").AllowAnonymous();
+app.MapVersoApi();
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.MapSpaFallback();
 

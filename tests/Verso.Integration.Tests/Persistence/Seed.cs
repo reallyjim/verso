@@ -1,6 +1,7 @@
 using Verso.Domain.Catalog;
 using Verso.Domain.Common;
 using Verso.Domain.Libraries;
+using Verso.Infrastructure.Identity;
 
 namespace Verso.Integration.Tests.Persistence;
 
@@ -19,7 +20,13 @@ internal static class Seed
         return Isbn.Parse(body + (10 - sum % 10) % 10);
     }
 
-    public static Library Library(string name = "Home") => Verso.Domain.Libraries.Library.Create(name, Guid.CreateVersion7(), Now);
+    /// <summary>A library and the user who owns it (libraries.owner_user_id must point at a real user). Save both.</summary>
+    public static (Library Library, VersoUser Owner) Library(string name = "Home")
+    {
+        var id = Guid.CreateVersion7();
+        var owner = new VersoUser { Id = id, UserName = $"{id}@verso.test", Email = $"{id}@verso.test", CreatedAt = Now };
+        return (Verso.Domain.Libraries.Library.Create(name, owner.Id, Now), owner);
+    }
 
     public static Edition Edition(string title = "The Hobbit", string author = "J. R. R. Tolkien", Isbn? isbn = null) =>
         Verso.Domain.Catalog.Edition.Create(

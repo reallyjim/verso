@@ -1,5 +1,6 @@
 using System.Net;
 using Verso.Api.Hosting;
+using Verso.Integration.Tests.Persistence;
 
 namespace Verso.Integration.Tests;
 
@@ -7,24 +8,34 @@ namespace Verso.Integration.Tests;
 /// The API serves the compiled SPA (docs/SPEC.md 2 and 15.1). These tests use a tiny stand-in build in a
 /// temporary folder, so they don't depend on the client having been built.
 /// </summary>
-public sealed class SpaHostingTests : IDisposable
+[Collection(PostgresCollection.Name)]
+public sealed class SpaHostingTests(PostgresDatabase database) : IAsyncLifetime
 {
     private const string IndexHtml = "<!doctype html><title>Verso</title><div id=\"root\"></div>";
     private readonly string _webRoot = Directory.CreateTempSubdirectory("verso-wwwroot-").FullName;
 
-    public SpaHostingTests()
+    private string _connectionString = "";
+
+    public async Task InitializeAsync()
     {
-        File.WriteAllText(Path.Combine(_webRoot, "index.html"), IndexHtml);
+        await File.WriteAllTextAsync(Path.Combine(_webRoot, "index.html"), IndexHtml);
         Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
-        File.WriteAllText(Path.Combine(_webRoot, "assets", "index-abc123.js"), "console.log('verso')");
+        await File.WriteAllTextAsync(Path.Combine(_webRoot, "assets", "index-abc123.js"), "console.log('verso')");
+        _connectionString = await database.CreateDatabaseAsync();
     }
 
-    public void Dispose() => Directory.Delete(_webRoot, recursive: true);
+    public Task DisposeAsync()
+    {
+        Directory.Delete(_webRoot, recursive: true);
+        return Task.CompletedTask;
+    }
+
+    private VersoApiFactory CreateFactory() => new(VersoApiFactory.ValidSettings(_connectionString), webRoot: _webRoot);
 
     [Fact]
     public async Task Root_url_serves_index_html_without_long_term_caching()
     {
-        await using var factory = new VersoApiFactory(webRoot: _webRoot);
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/");
@@ -41,7 +52,7 @@ public sealed class SpaHostingTests : IDisposable
     [InlineData("/accept-invite?token=abc")]
     public async Task Deep_links_fall_back_to_index_html(string path)
     {
-        await using var factory = new VersoApiFactory(webRoot: _webRoot);
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(path);
@@ -53,9 +64,10 @@ public sealed class SpaHostingTests : IDisposable
     [Theory]
     [InlineData("/api")]
     [InlineData("/api/does-not-exist")]
-    public async Task Unknown_api_paths_are_404_not_the_spa(string path)
+    [InlineData("/assets/missing-file.js")]
+    public async Task Unknown_api_paths_and_missing_assets_are_404_not_the_spa(string path)
     {
-        await using var factory = new VersoApiFactory(webRoot: _webRoot);
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(path);
@@ -66,7 +78,7 @@ public sealed class SpaHostingTests : IDisposable
     [Fact]
     public async Task Hashed_assets_are_served_as_files_and_cached_for_a_year()
     {
-        await using var factory = new VersoApiFactory(webRoot: _webRoot);
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/assets/index-abc123.js");
@@ -83,7 +95,7 @@ public sealed class SpaHostingTests : IDisposable
     [InlineData("/api/does-not-exist")]
     public async Task Every_response_carries_the_security_headers(string path)
     {
-        await using var factory = new VersoApiFactory(webRoot: _webRoot);
+        await using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(path);

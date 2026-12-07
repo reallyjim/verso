@@ -2,20 +2,27 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from '@/app/query-client'
-import { routes } from '@/app/routes'
+import { createRoutes } from '@/app/routes'
+import { connectSessionExpiry } from '@/app/session'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
 /**
- * Renders the real route table at a given URL, with a fresh query cache. A memory router keeps the
- * URL in memory instead of the browser's address bar, which is what a test needs.
+ * Renders the real route table at a given URL, with a fresh query cache, wired exactly like App.tsx.
+ * A memory router keeps the URL in memory instead of the browser's address bar; `router.state.location`
+ * tells a test where the app navigated to.
  */
 export function renderRoute(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const router = createMemoryRouter(createRoutes(), { initialEntries: [path] })
   const queryClient = createQueryClient()
   queryClient.setDefaultOptions({ queries: { retry: false } })
+  connectSessionExpiry(queryClient)
 
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
+  return { ...result, router, queryClient }
 }

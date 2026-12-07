@@ -7,6 +7,11 @@
 
   <ItemGroup>
     <PackageReference Include="DotNetEnv" Version="3.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.15">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 
   <PropertyGroup>
@@ -16,6 +21,9 @@
     <!-- wwwroot is filled only by the Docker build (the compiled SPA). Static web assets would record
          wwwroot in a build manifest and crash Development startup if the folder later disappears. -->
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <!-- Write the OpenAPI document on every build; the client is generated from it (docs/SPEC.md 11.1). -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name verso-api</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
 
 </Project>

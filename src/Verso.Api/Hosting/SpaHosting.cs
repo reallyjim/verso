@@ -16,11 +16,11 @@ public static class SpaHosting
 
     /// <summary>
     /// Client-side routes (deep links, reloads) fall back to index.html. Anything under /api that does not
-    /// match an endpoint stays a real 404 instead of returning the SPA.
+    /// match an endpoint, and any missing file under /assets, stays a real 404 instead of returning the SPA.
     /// </summary>
     public static WebApplication MapSpaFallback(this WebApplication app)
     {
-        app.MapFallbackToFile("{*path:regex(^(?!api(/|$)).*$)}", "index.html",
+        app.MapFallbackToFile("{*path:regex(^(?!(api|assets)(/|$)).*$)}", "index.html",
             new StaticFileOptions { OnPrepareResponse = SetCacheHeaders });
         return app;
     }

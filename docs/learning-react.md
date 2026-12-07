@@ -40,7 +40,7 @@ The route table maps URLs to components, like ASP.NET Core endpoint routing does
 route renders a layout, and `<Outlet />` marks where the matched child page goes (a Razor `_Layout` with
 `@RenderBody()`). `<Link>` changes the URL without reloading the page.
 - Docs: https://reactrouter.com/start/data/routing
-- Examples: `client/src/app/routes.tsx`, `client/src/routes/RootLayout.tsx`, `client/src/routes/NotFoundPage.tsx`
+- Examples: `client/src/app/routes.tsx`, `client/src/app/shell/AppShell.tsx`, `client/src/routes/NotFoundPage.tsx`
 
 ### Lazy routes (code splitting)
 `lazy` on a route loads that page's JavaScript only when it is first visited, so the initial download stays
@@ -87,3 +87,77 @@ not by CSS class. MSW intercepts network calls in tests, like a fake `HttpMessag
 without a handler fails the test.
 - Docs: https://testing-library.com/docs/queries/about#priority, https://mswjs.io/docs/
 - Examples: `client/src/app/routes.test.tsx`, `client/src/test/render.tsx`, `client/src/test/setup.ts`
+
+## Slice (c): sign-in, invitations and the app shell
+
+### The generated API client (openapi-fetch)
+The API publishes an OpenAPI document at build time; `openapi-typescript` turns it into TypeScript types,
+like an NSwag-generated client but types only. `api.GET('/api/auth/me')` is checked against those types: a
+wrong path or field is a compile error. Cross-cutting concerns (anti-forgery header, 401 handling) are
+*middleware* on the client, like a `DelegatingHandler` on an `HttpClient`.
+- Docs: https://openapi-ts.dev/openapi-fetch/
+- Example: `client/src/api/client.ts`
+
+### Custom hooks
+A custom hook is a function whose name starts with `use` and that calls other hooks. It is how React shares
+logic between components, the way you would extract a service class. Components call `useMe()` and never
+know a query or a URL is involved.
+- Docs: https://react.dev/learn/reusing-logic-with-custom-hooks
+- Example: `client/src/features/auth/hooks/useMe.ts`
+
+### `useQuery` and query keys
+`useQuery({ queryKey, queryFn })` reads server data through the cache. The key is the cache entry's
+identity (like a cache key in `IMemoryCache`): two components asking for `['auth', 'me']` share one request
+and one result. The hook returns `isPending`, `isError` and `data`, which drive loading, error and content
+states. Keys for a feature live in one file so they never drift apart.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
+- Examples: `client/src/features/auth/hooks/auth-keys.ts`, `client/src/features/auth/hooks/useInvitation.ts`
+
+### `useMutation` and invalidation
+A mutation sends a change (POST, PUT, DELETE). After it succeeds, it tells the cache which keys are now out
+of date, and any screen showing them refetches. Signing in is a special case: the response already says who
+the user is, so `startSession` clears the old user's cache and writes the new `me` directly (commented in the
+code).
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/mutations
+- Example: `client/src/features/auth/hooks/useAuthMutations.ts`
+
+### Forms: React Hook Form + Zod
+A Zod schema declares the form's fields and rules once, like a FluentValidation validator, and also yields
+the TypeScript type of the form values. React Hook Form keeps field values in the inputs themselves
+(`register`), so typing does not re-render the whole form. `useFormState` subscribes a component to just the
+errors it shows. Server validation errors (problem details `errors`) are mapped back onto the same fields.
+- Docs: https://react-hook-form.com/get-started#SchemaValidation, https://zod.dev/
+- Examples: `client/src/features/auth/schemas.ts`, `client/src/features/auth/components/LoginForm.tsx`,
+  `client/src/components/shared/TextField.tsx`, `client/src/lib/form-errors.ts`
+
+### Route guards: `RequireAuth` and `<Navigate>`
+A layout route with no path of its own can wrap a group of routes, like an `[Authorize]` attribute on a
+controller. `RequireAuth` reads `useMe()`: while loading it shows a spinner, when signed out it renders
+`<Navigate to="/login?returnTo=…">` (a redirect expressed as markup), otherwise `<Outlet />`.
+- Docs: https://reactrouter.com/api/components/Navigate
+- Example: `client/src/features/auth/components/RequireAuth.tsx`, `client/src/app/routes.tsx`
+
+### URL state: `useSearchParams`
+Values that should survive a reload or a shared link live in the URL. `useSearchParams` reads the query
+string, like `[FromQuery]`: `returnTo` on the login page, the invitation `token` on the accept-invite page.
+- Docs: https://reactrouter.com/api/hooks/useSearchParams
+- Examples: `client/src/routes/LoginPage.tsx`, `client/src/routes/AcceptInvitePage.tsx`
+
+### `NavLink` and the app shell
+`NavLink` is a `Link` that knows whether it points at the current page, so the sidebar can highlight it.
+The shell (sidebar-07 block from shadcn) is an ordinary layout route around the signed-in pages.
+- Docs: https://reactrouter.com/api/components/NavLink, https://ui.shadcn.com/blocks/sidebar
+- Examples: `client/src/app/shell/AppSidebar.tsx`, `client/src/app/shell/NavUser.tsx`
+
+### `useSyncExternalStore`
+Subscribes a component to something outside React (here a CSS media query) without an effect and state. React
+calls your `subscribe` and `getSnapshot` functions and re-renders when the value changes, like an
+`IObservable` adapter.
+- Docs: https://react.dev/reference/react/useSyncExternalStore
+- Example: `client/src/hooks/use-mobile.ts`
+
+### End-to-end tests (Playwright)
+Playwright drives a real browser against the running app (the Docker image), like Selenium but with
+auto-waiting assertions. The auth tests change data, so they run only against a throwaway stack.
+- Docs: https://playwright.dev/docs/writing-tests
+- Example: `client/e2e/auth.spec.ts`

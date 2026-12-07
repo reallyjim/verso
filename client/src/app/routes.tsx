@@ -1,27 +1,48 @@
 import type { RouteObject } from 'react-router'
-import { RootLayout } from '@/routes/RootLayout'
+import { AppShell } from '@/app/shell/AppShell'
+import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { RouteErrorPage } from '@/routes/RouteErrorPage'
 
 /**
- * The route table (docs/SPEC.md 12.4). It is a plain array so tests can mount it in a memory router.
+ * The route table (docs/SPEC.md 12.4), as a function so each router gets its own copy: React Router
+ * edits route objects as it loads lazy pages, so two routers (e.g. two tests) must not share one array.
  *
- * `lazy` loads a page's code only when it is first visited (route-level code splitting), which keeps the
- * initial JavaScript bundle small. Each page module exports a named component that we pick out here.
+ * Routes without a `path` are layout routes: they wrap their children (RequireAuth guards, AppShell adds
+ * the sidebar) and render them in <Outlet />. `lazy` loads a page's code only when it is first visited
+ * (route-level code splitting), which keeps the initial JavaScript bundle small.
  */
-export const routes: RouteObject[] = [
+export const createRoutes = (): RouteObject[] => [
   {
     path: '/',
-    element: <RootLayout />,
     // The top-level error boundary: any error thrown while rendering or loading a route lands here.
     errorElement: <RouteErrorPage />,
     children: [
+      { path: 'login', lazy: { Component: async () => (await import('@/routes/LoginPage')).LoginPage } },
       {
-        index: true,
-        lazy: { Component: async () => (await import('@/routes/LibraryPage')).LibraryPage },
+        path: 'accept-invite',
+        lazy: { Component: async () => (await import('@/routes/AcceptInvitePage')).AcceptInvitePage },
       },
       {
-        path: '*',
-        lazy: { Component: async () => (await import('@/routes/NotFoundPage')).NotFoundPage },
+        element: <RequireAuth />,
+        children: [
+          {
+            path: 'change-password',
+            lazy: { Component: async () => (await import('@/routes/ChangePasswordPage')).ChangePasswordPage },
+          },
+          {
+            element: <AppShell />,
+            children: [
+              {
+                index: true,
+                lazy: { Component: async () => (await import('@/routes/LibraryPage')).LibraryPage },
+              },
+              {
+                path: '*',
+                lazy: { Component: async () => (await import('@/routes/NotFoundPage')).NotFoundPage },
+              },
+            ],
+          },
+        ],
       },
     ],
   },
