@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from '@/app/query-client'
 import { createRoutes } from '@/app/routes'
 import { connectSessionExpiry } from '@/app/session'
+import { Toaster } from '@/components/shared/Toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 /**
@@ -21,6 +22,7 @@ export function renderRoute(path: string) {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>,
   )

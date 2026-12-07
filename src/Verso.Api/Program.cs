@@ -54,7 +54,13 @@ builder.Services.AddVersoApplication(provider => new Uri(Settings(provider).AppB
 builder.Services.AddVersoAuth();
 
 // Enums travel as strings ("Admin", not 1), in JSON and in the OpenAPI document (docs/SPEC.md 11.1).
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    // The web defaults also accept numbers written as strings ("12"), which makes the OpenAPI document
+    // type every number as "number | string" in the generated client. Numbers are numbers.
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
 
 // Errors are RFC 7807 problem details, including bare 401/403/404 responses.
 builder.Services.AddProblemDetails();

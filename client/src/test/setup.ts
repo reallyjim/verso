@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { clearToasts } from '@/lib/toast'
 import { server } from '@/test/msw-server'
 
 // Pages are lazy-loaded; when many test files run in parallel, the first import of a page can take
@@ -16,6 +17,15 @@ beforeAll(() => {
 beforeEach(() => {
   // The anti-forgery cookie the API would have set; the API client copies it into X-XSRF-TOKEN.
   document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/'
+  // jsdom has no ResizeObserver; Radix's Checkbox measures itself with one.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   // jsdom has no matchMedia; the sidebar uses it to detect phone-sized screens.
   vi.stubGlobal(
     'matchMedia',
@@ -30,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   server.resetHandlers()
+  clearToasts()
   cleanup()
   vi.unstubAllGlobals()
 })

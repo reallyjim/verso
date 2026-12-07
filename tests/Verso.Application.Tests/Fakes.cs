@@ -73,6 +73,11 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
         return Task.CompletedTask;
     }
 
+    // Concurrency checks are the database's job too; BookApiTests covers stale writes against Postgres.
+    public void ExpectVersion(object entity, uint version)
+    {
+    }
+
     // Transactions are the database's job; the integration tests check that a failure rolls back.
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
 }

@@ -3,9 +3,10 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (c) complete: skeletons, configuration, health check, the SPA served by the API,
-the Postgres schema with migrations, and sign-in (cookie auth, anti-forgery, admin bootstrap, invitations,
-login, accept-invite and change-password screens). No book screens yet.
+**Status:** slices (a) to (d) complete: skeletons, configuration, health check, the SPA served by the API,
+the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations), and
+books: the library page, book detail, and adding, editing and deleting books by hand. ISBN lookup, covers,
+search and filters, bulk add and export come next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -126,8 +127,9 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in tests (`e2e/auth.spec.ts`) change the admin's password and create accounts, so they are skipped
-unless you point them at a **throwaway** stack with a fresh database:
+The sign-in and book tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`) change the admin's password and
+create accounts and books, so they are skipped unless you point them at a **throwaway** stack with a fresh
+database (the sign-in tests expect the admin's first sign-in and run first):
 
 ```bash
 docker network create verso-e2e

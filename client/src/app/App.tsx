@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from '@/app/query-client'
 import { createRoutes } from '@/app/routes'
 import { connectSessionExpiry } from '@/app/session'
+import { Toaster } from '@/components/shared/Toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 // Created once, at module load, not inside the component: re-creating them on every render would
@@ -20,6 +21,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   )

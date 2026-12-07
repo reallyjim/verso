@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Books;
 
 namespace Verso.Application;
 
@@ -15,6 +16,18 @@ public static class ApplicationRegistration
         services.AddScoped<RevokeInvitation>();
         services.AddScoped<CheckInvitation>();
         services.AddScoped<AcceptInvitation>();
+
+        services.AddScoped<EditionWriter>();
+        services.AddScoped<TagResolver>();
+        services.AddScoped<GetCopy>();
+        services.AddScoped<ListCopies>();
+        services.AddScoped<CreateCopy>();
+        services.AddScoped<UpdateCopy>();
+        services.AddScoped<DeleteCopy>();
+        services.AddScoped<ListTags>();
+        services.AddScoped<GetEdition>();
+        services.AddScoped<CreateEdition>();
+        services.AddScoped<UpdateEdition>();
         return services;
     }
 }

@@ -42,6 +42,11 @@ internal sealed class UnitOfWork(VersoDbContext db) : IUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
+    // EF Core compares the row's current xmin with the property's *original* value in the UPDATE's WHERE
+    // clause, so setting the original value to what the client loaded turns a stale write into a conflict.
+    public void ExpectVersion(object entity, uint version) =>
+        db.Entry(entity).Property(nameof(Domain.Libraries.Copy.Version)).OriginalValue = version;
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

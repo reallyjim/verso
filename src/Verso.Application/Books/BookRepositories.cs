@@ -1,0 +1,51 @@
+using Verso.Application.Common;
+using Verso.Domain.Catalog;
+using Verso.Domain.Libraries;
+
+namespace Verso.Application.Books;
+
+/// <summary>The shared catalog. Not library-scoped.</summary>
+public interface IEditionRepository
+{
+    void Add(Edition edition);
+
+    /// <summary>Loads the edition with its contributors and their people.</summary>
+    Task<Edition?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken);
+}
+
+public interface IPersonRepository
+{
+    void Add(Person person);
+
+    Task<IReadOnlyList<Person>> FindByNormalizedNamesAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken);
+}
+
+/// <summary>Copies of the current library only; the library filter applies to every method.</summary>
+public interface ICopyRepository
+{
+    void Add(Copy copy);
+
+    void Remove(Copy copy);
+
+    /// <summary>Loads the copy with its tag links.</summary>
+    Task<Copy?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> AnyOfEditionAsync(Guid editionId, CancellationToken cancellationToken);
+
+    Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken);
+}
+
+/// <summary>Tags of the current library only.</summary>
+public interface ITagRepository
+{
+    void Add(Tag tag);
+
+    Task<IReadOnlyList<Tag>> FindByNormalizedNamesAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Tag>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>All tag names, alphabetically.</summary>
+    Task<IReadOnlyList<string>> ListNamesAsync(CancellationToken cancellationToken);
+}

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Verso.Application.Common;
 using Verso.Domain.Common;
 
@@ -26,6 +27,13 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) :
                 Status = StatusCodes.Status409Conflict,
                 Title = "Changed by someone else.",
                 Detail = "This item was changed since you opened it. Reload it and try again.",
+            },
+            // Two requests raced to use the same unique value (e.g. an ISBN); the loser gets a conflict, not a 500.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Already exists.",
+                Detail = "Something with the same unique value was saved at the same time. Reload and try again.",
             },
             _ => null,
         };

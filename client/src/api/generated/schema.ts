@@ -116,6 +116,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCopies"];
+        put?: never;
+        post: operations["CreateCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/copies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCopy"];
+        put: operations["UpdateCopy"];
+        post?: never;
+        delete: operations["DeleteCopy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetEdition"];
+        put: operations["UpdateEdition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateEdition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invitations": {
         parameters: {
             query?: never;
@@ -156,9 +236,93 @@ export interface components {
             token: string;
             password: string;
         };
+        /** @enum {unknown} */
+        BookFormat: "Hardcover" | "Paperback" | "MassMarketPaperback" | "Ebook" | "Audiobook" | null;
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        ContributorDto: {
+            name: string;
+            role: components["schemas"]["ContributorRole"];
+        };
+        ContributorInput: {
+            name: string;
+            role?: components["schemas"]["ContributorRole"];
+        };
+        /** @enum {unknown} */
+        ContributorRole: "Author" | "Editor" | "Illustrator" | "Translator";
+        /** @enum {unknown} */
+        CopyCondition: "New" | "LikeNew" | "VeryGood" | "Good" | "Fair" | "Poor" | null;
+        CopyDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uint32 */
+            version: number;
+            edition: components["schemas"]["EditionDto"];
+            condition: null | components["schemas"]["CopyCondition"];
+            location: null | string;
+            isSigned: boolean;
+            signedNotes: null | string;
+            isFirstEdition: boolean;
+            isRareCollectible: boolean;
+            tags: string[];
+            /** Format: date */
+            dateAcquired: null | string;
+            purchasePrice: null | components["schemas"]["MoneyDto"];
+            acquisitionSource: null | string;
+            readingStatus: components["schemas"]["ReadingStatus"];
+            /** Format: int32 */
+            personalRating: null | number;
+            personalNotes: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CopyInput: {
+            tags: string[];
+            readingStatus?: components["schemas"]["ReadingStatus"];
+            /** @default false */
+            isSigned: boolean;
+            signedNotes?: null | string;
+            /** @default false */
+            isFirstEdition: boolean;
+            /** @default false */
+            isRareCollectible: boolean;
+            condition?: null | components["schemas"]["CopyCondition"];
+            location?: null | string;
+            /** Format: date */
+            dateAcquired?: null | string;
+            purchasePrice?: null | components["schemas"]["MoneyDto"];
+            acquisitionSource?: null | string;
+            /** Format: int32 */
+            personalRating?: null | number;
+            personalNotes?: null | string;
+        };
+        CopySummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            editionId: string;
+            title: string;
+            subtitle: null | string;
+            authors: string;
+            /** Format: int32 */
+            publicationYear: null | number;
+            format: null | components["schemas"]["BookFormat"];
+            isSigned: boolean;
+            isFirstEdition: boolean;
+            isRareCollectible: boolean;
+            readingStatus: components["schemas"]["ReadingStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateCopyCommand: {
+            copy: components["schemas"]["CopyInput"];
+            /** Format: uuid */
+            editionId?: null | string;
+            edition?: null | components["schemas"]["EditionInput"];
         };
         CreatedInvitation: {
             invitation: components["schemas"]["InvitationSummary"];
@@ -168,11 +332,52 @@ export interface components {
             email: string;
             role?: components["schemas"]["UserRole"];
         };
+        EditionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uint32 */
+            version: number;
+            isbn13: null | string;
+            isbn10: null | string;
+            title: string;
+            subtitle: null | string;
+            editionStatement: null | string;
+            authors: components["schemas"]["ContributorDto"][];
+            hasUnknownAuthor: boolean;
+            publisher: null | string;
+            /** Format: int32 */
+            publicationYear: null | number;
+            /** Format: int32 */
+            pageCount: null | number;
+            language: null | string;
+            description: null | string;
+            format: null | components["schemas"]["BookFormat"];
+            source: components["schemas"]["EditionSource"];
+        };
+        EditionInput: {
+            title: string;
+            authors: components["schemas"]["ContributorInput"][];
+            /** @default false */
+            hasUnknownAuthor: boolean;
+            isbn?: null | string;
+            subtitle?: null | string;
+            editionStatement?: null | string;
+            publisher?: null | string;
+            /** Format: int32 */
+            publicationYear?: null | number;
+            /** Format: int32 */
+            pageCount?: null | number;
+            language?: null | string;
+            description?: null | string;
+            format?: null | components["schemas"]["BookFormat"];
+        };
+        /** @enum {unknown} */
+        EditionSource: "Manual" | "OpenLibrary" | "GoogleBooks";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
             /** Format: int32 */
-            status?: null | number | string;
+            status?: null | number;
             detail?: null | string;
             instance?: null | string;
             errors?: {
@@ -207,22 +412,51 @@ export interface components {
             roles: components["schemas"]["UserRole"][];
             mustChangePassword: boolean;
         };
+        MoneyDto: {
+            /** Format: double */
+            amount: number;
+            currency: string;
+        };
+        PagedResultOfCopySummary: {
+            items: components["schemas"]["CopySummary"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         PagedResultOfInvitationSummary: {
             items: components["schemas"]["InvitationSummary"][];
             /** Format: int32 */
-            total: number | string;
+            total: number;
             /** Format: int32 */
-            page: number | string;
+            page: number;
             /** Format: int32 */
-            pageSize: number | string;
+            pageSize: number;
         };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
             /** Format: int32 */
-            status?: null | number | string;
+            status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        /** @enum {unknown} */
+        ReadingStatus: "Unread" | "Reading" | "Read" | "DidNotFinish";
+        UpdateCopyCommand: {
+            /** Format: uint32 */
+            version: number;
+            copy: components["schemas"]["CopyInput"];
+            edition?: null | components["schemas"]["EditionInput"];
+            /** Format: uint32 */
+            editionVersion?: null | number;
+        };
+        UpdateEditionCommand: {
+            /** Format: uint32 */
+            version: number;
+            edition: components["schemas"]["EditionInput"];
         };
         /** @enum {unknown} */
         UserRole: "Member" | "Admin";
@@ -502,11 +736,452 @@ export interface operations {
             };
         };
     };
+    ListCopies: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfCopySummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCopyCommand"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCopyCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEditionCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListInvitations: {
         parameters: {
             query?: {
-                page?: number | string;
-                pageSize?: number | string;
+                page?: number;
+                pageSize?: number;
             };
             header?: never;
             path?: never;

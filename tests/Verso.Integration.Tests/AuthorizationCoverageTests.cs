@@ -56,7 +56,7 @@ public class AuthorizationCoverageTests(PostgresDatabase database) : ApiTestBase
     {
         var client = await AnonymousClientAsync();
 
-        foreach (var path in new[] { "/api/auth/me", "/api/admin/invitations" })
+        foreach (var path in new[] { "/api/auth/me", "/api/admin/invitations", "/api/copies", "/api/tags" })
         {
             var response = await client.GetAsync(path);
 

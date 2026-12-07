@@ -1,5 +1,6 @@
-import { useId } from 'react'
-import { useFormState, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
+import type { HTMLAttributes } from 'react'
+import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
+import { useFieldStatus } from '@/components/shared/use-field-status'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
@@ -7,9 +8,12 @@ interface TextFieldProps<T extends FieldValues> {
   form: UseFormReturn<T>
   name: Path<T>
   label: string
-  type?: 'text' | 'email' | 'password'
+  type?: 'text' | 'email' | 'password' | 'date'
+  inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
   autoComplete?: string
+  placeholder?: string
   description?: string
+  className?: string
 }
 
 /**
@@ -17,34 +21,30 @@ interface TextFieldProps<T extends FieldValues> {
  *
  * `register(name)` returns the props (name, onChange, onBlur, ref) that connect the <input> to the form.
  * RHF reads the value from the DOM on submit instead of storing every keystroke in React state, which is
- * why it needs a ref. `useFormState` subscribes this component to just its own field's errors, so it
- * re-renders when they change (the React Compiler would otherwise skip it, since `form` never changes).
+ * why it needs a ref.
  */
 export function TextField<T extends FieldValues>({
   form,
   name,
   label,
   type = 'text',
+  inputMode,
   autoComplete,
+  placeholder,
   description,
+  className,
 }: TextFieldProps<T>) {
-  const id = useId()
-  const formState = useFormState({ control: form.control, name })
-  const { error } = form.getFieldState(name, formState)
-  const errorId = `${id}-error`
-  const descriptionId = `${id}-description`
+  const { id, error, errorId, descriptionId, inputProps } = useFieldStatus(form, name, Boolean(description))
 
   return (
-    <Field data-invalid={error ? true : undefined}>
+    <Field data-invalid={error ? true : undefined} className={className}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
-        id={id}
         type={type}
+        inputMode={inputMode}
         autoComplete={autoComplete}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={
-          [error && errorId, description && descriptionId].filter(Boolean).join(' ') || undefined
-        }
+        placeholder={placeholder}
+        {...inputProps}
         {...form.register(name)}
       />
       {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}

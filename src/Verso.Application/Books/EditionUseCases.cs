@@ -1,0 +1,43 @@
+using Verso.Application.Common;
+
+namespace Verso.Application.Books;
+
+/// <summary>Reads an edition from the shared catalog.</summary>
+public sealed class GetEdition(IEditionRepository editions)
+{
+    public async Task<EditionDto> HandleAsync(Guid id, CancellationToken cancellationToken) =>
+        (await editions.FindByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Edition not found.")).ToDto();
+}
+
+/// <summary>Adds a manually entered edition to the shared catalog, without a copy.</summary>
+public sealed class CreateEdition(EditionWriter editionWriter, IUnitOfWork unitOfWork, TimeProvider time)
+{
+    public async Task<EditionDto> HandleAsync(EditionInput input, CancellationToken cancellationToken)
+    {
+        var edition = await editionWriter.CreateAsync(input, time.GetUtcNow(), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken); // also reads back the new Version
+        return edition.ToDto();
+    }
+}
+
+/// <summary>
+/// Edits a shared edition (docs/SPEC.md 5.4). Only a library that owns a copy of the edition may change it,
+/// so one user cannot rewrite books they do not have. To anyone else it is "not found" for writing.
+/// </summary>
+public sealed class UpdateEdition(
+    IEditionRepository editions, ICopyRepository copies, EditionWriter editionWriter, IUnitOfWork unitOfWork, TimeProvider time)
+{
+    public async Task<EditionDto> HandleAsync(Guid id, UpdateEditionCommand command, CancellationToken cancellationToken)
+    {
+        var edition = await editions.FindByIdAsync(id, cancellationToken);
+        if (edition is null || !await copies.AnyOfEditionAsync(id, cancellationToken))
+        {
+            throw new NotFoundException("Edition not found.");
+        }
+
+        unitOfWork.ExpectVersion(edition, command.Version);
+        await editionWriter.UpdateAsync(edition, command.Edition, time.GetUtcNow(), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return edition.ToDto();
+    }
+}

@@ -14,5 +14,15 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // The sign-in tests need the admin's first sign-in (forced password change), so they run first;
+    // the other tests then sign in with the password they chose.
+    { name: 'auth', testMatch: /auth\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      testIgnore: /auth\.spec\.ts/,
+      dependencies: ['auth'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
 })

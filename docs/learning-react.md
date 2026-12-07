@@ -161,3 +161,79 @@ Playwright drives a real browser against the running app (the Docker image), lik
 auto-waiting assertions. The auth tests change data, so they run only against a throwaway stack.
 - Docs: https://playwright.dev/docs/writing-tests
 - Example: `client/e2e/auth.spec.ts`
+
+## Slice (d): books (library page, detail, add and edit)
+
+### Rendering lists and conditional content
+JSX is an expression, so lists are `items.map(item => <li key={item.id}>…</li>)` and optional parts are
+`{condition && <Thing />}` or a ternary. `key` tells React which item is which between renders, like a
+primary key; use a stable id, never the array index, or React mixes up rows when one is removed.
+- Docs: https://react.dev/learn/rendering-lists, https://react.dev/learn/conditional-rendering
+- Example: `client/src/routes/LibraryPage.tsx`
+
+### Path parameters: `useParams`
+`/books/:copyId` puts the id in the URL path, like a `{copyId}` route template in ASP.NET Core;
+`useParams()` reads it. TypeScript cannot see the route table, so every parameter is typed as possibly
+undefined; `useRequiredParam` checks once and returns a plain string.
+- Docs: https://reactrouter.com/api/hooks/useParams
+- Examples: `client/src/lib/use-required-param.ts`, `client/src/routes/BookDetailPage.tsx`
+
+### Pagination from the URL, and `placeholderData`
+The library page reads `?page=` with `useSearchParams` and puts it in the query key, so each page is its
+own cache entry and the Previous/Next buttons are plain links. `placeholderData: keepPreviousData` keeps
+the old page on screen while the next one loads, instead of flashing a spinner.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries
+- Examples: `client/src/features/books/hooks/useCopies.ts`, `client/src/components/shared/Pager.tsx`
+
+### `mutateAsync`, invalidation and removing a deleted item
+`mutateAsync` returns a promise, so a form submit handler can `await` the save: the form stays in its
+"Saving…" state, and a rejection (validation errors) comes back to the form. After a save, the hooks
+*invalidate* `['copies']` and `['tags']` and TanStack Query refetches whatever is on screen; after a delete,
+the copy's own detail entry is *removed* instead, since refetching it would only return 404.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations
+- Examples: `client/src/features/books/hooks/useCopyMutations.ts`, `client/src/routes/NewBookPage.tsx`
+
+### Lists of fields: `useFieldArray`
+A form value that is a list (the book's contributors) is managed with `useFieldArray`: it gives one entry
+per row, each with a stable `id` for the React key, plus `append` and `remove`. Inputs register as
+`authors.0.name`, `authors.1.name`, and so on.
+- Docs: https://react-hook-form.com/docs/usefieldarray
+- Example: `client/src/features/books/components/AuthorsField.tsx`
+
+### Controlled components and `<Controller>`
+A native `<input>` keeps its own value, and `register()` reads it from the DOM (an *uncontrolled* input).
+The Radix checkbox is a button, and the tag editor is a custom widget, so React must hold their value and
+pass it in: they are *controlled*. `<Controller>` is React Hook Form's adapter for them, handing over
+`value` and `onChange`.
+- Docs: https://react.dev/learn/sharing-state-between-components#controlled-and-uncontrolled-components,
+  https://react-hook-form.com/docs/usecontroller/controller
+- Examples: `client/src/components/shared/CheckboxField.tsx`, `client/src/features/books/components/TagsField.tsx`
+
+### Reacting to a form value: `useWatch`
+The signature-notes box appears only when "Signed" is ticked. `useWatch({ name: 'isSigned' })` re-renders the
+component when that value changes, so the form's own value drives the UI; there is no separate state to keep
+in step.
+- Docs: https://react-hook-form.com/docs/usewatch
+- Example: `client/src/features/books/components/BookForm.tsx`
+
+### Optimistic concurrency in a form
+The edit form keeps the `version` numbers it was loaded with as ordinary form values, just like a hidden
+`RowVersion` field in an MVC form. The server answers 409 when they are stale, and the page offers to reload.
+- Docs: https://react-hook-form.com/docs/useform#defaultValues
+- Examples: `client/src/features/books/schemas.ts` (`fromCopy`), `client/src/routes/EditBookPage.tsx`
+
+### Resetting a component with `key`
+Changing a component's `key` makes React throw the old instance away and mount a new one with fresh state.
+After a conflict, "Reload latest" refetches the book and bumps the form's key, so the form starts over from
+the new data. It is the React way to say "re-initialize", instead of an effect that copies props into state.
+- Docs: https://react.dev/learn/preserving-and-resetting-state#option-2-resetting-state-with-a-key
+- Example: `client/src/routes/EditBookPage.tsx`
+
+### Dialogs and toasts from Radix primitives
+The delete confirmation is Radix's `AlertDialog` (through shadcn): it traps focus, starts on Cancel, closes
+on Escape and returns focus to the button that opened it. Toasts are Radix's `Toast`, fed by a tiny store
+outside React (`toast(...)` can be called from anywhere) that components read with `useSyncExternalStore`.
+- Docs: https://www.radix-ui.com/primitives/docs/components/alert-dialog,
+  https://www.radix-ui.com/primitives/docs/components/toast
+- Examples: `client/src/components/shared/ConfirmDialog.tsx`, `client/src/lib/toast.ts`,
+  `client/src/components/shared/Toaster.tsx`

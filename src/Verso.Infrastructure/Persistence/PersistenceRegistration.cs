@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
 using Verso.Infrastructure.Identity;
@@ -21,6 +22,10 @@ public static class PersistenceRegistration
             .AddScoped<IUnitOfWork, UnitOfWork>()
             .AddScoped<IInvitationRepository, InvitationRepository>()
             .AddScoped<ILibraryRepository, LibraryRepository>()
+            .AddScoped<IEditionRepository, EditionRepository>()
+            .AddScoped<IPersonRepository, PersonRepository>()
+            .AddScoped<ICopyRepository, CopyRepository>()
+            .AddScoped<ITagRepository, TagRepository>()
             .AddScoped<IUserAccounts, UserAccounts>();
 
     /// <summary>The one place the database provider is configured, shared by the app, tests and design-time tools.</summary>
