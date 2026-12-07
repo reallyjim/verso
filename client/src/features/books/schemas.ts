@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { components } from '@/api/generated/schema'
+import { normalizeScan } from '@/features/bulk-add/normalizeScan'
 import type { Copy } from '@/features/books/hooks/useCopies'
 import {
   conditionLabels,
@@ -12,6 +13,7 @@ import {
 
 type EditionInput = components['schemas']['EditionInput']
 type CopyInput = components['schemas']['CopyInput']
+type Edition = components['schemas']['EditionDto']
 
 /**
  * The book form: an edition's fields and the user's copy, in one flat form (the API's validation errors
@@ -40,12 +42,11 @@ export const bookFormSchema = z
     subtitle: text(500),
     authors: z.array(z.object({ name: text(200), role: z.enum(keys(roleLabels)) })),
     hasUnknownAuthor: z.boolean(),
-    isbn: z
-      .string()
-      .refine(
-        (value) => /^(\d{9}[\dXx]|\d{13})?$/.test(value.replace(/[\s-]/g, '')),
-        'An ISBN has 10 or 13 digits (the last of an ISBN-10 may be X).',
-      ),
+    // Optional; when given, checked by the same parser as the lookup and scanner (CLAUDE.md rule 16).
+    isbn: z.string().superRefine((value, ctx) => {
+      const scan = normalizeScan(value)
+      if (!scan.ok && scan.reason !== 'empty') ctx.addIssue({ code: 'custom', message: scan.message })
+    }),
     editionStatement: text(200),
     publisher: text(200),
     publicationYear: wholeNumber('The year', 1000, new Date().getFullYear() + 2),
@@ -74,7 +75,8 @@ export const bookFormSchema = z
     readingStatus: z.enum(keys(readingStatusLabels)),
     personalRating: z.enum(['', '1', '2', '3', '4', '5']),
     personalNotes: text(10_000),
-    // The versions the form was loaded from, sent back so the server can spot a newer change (edit only).
+    // The versions the form was loaded from, sent back so the server can spot a newer change (edit, and
+    // adding a looked-up edition).
     version: z.number().optional(),
     editionVersion: z.number().optional(),
   })
@@ -123,9 +125,8 @@ export const emptyBook: BookFormValues = {
   personalNotes: '',
 }
 
-/** The edit form starts from the saved copy; nulls become "" for the inputs. */
-export function fromCopy(copy: Copy): BookFormValues {
-  const e = copy.edition
+/** An edition's fields as form values; nulls become "" for the inputs. */
+function editionValues(e: Edition) {
   return {
     title: e.title,
     subtitle: e.subtitle ?? '',
@@ -139,6 +140,19 @@ export function fromCopy(copy: Copy): BookFormValues {
     language: e.language ?? '',
     description: e.description ?? '',
     format: e.format ?? '',
+    editionVersion: e.version,
+  } satisfies Partial<BookFormValues>
+}
+
+/** The add form after an ISBN lookup: the edition's data, and a fresh copy. */
+export function fromEdition(edition: Edition): BookFormValues {
+  return { ...emptyBook, ...editionValues(edition) }
+}
+
+/** The edit form starts from the saved copy. */
+export function fromCopy(copy: Copy): BookFormValues {
+  return {
+    ...editionValues(copy.edition),
     condition: copy.condition ?? '',
     location: copy.location ?? '',
     isSigned: copy.isSigned,
@@ -156,7 +170,6 @@ export function fromCopy(copy: Copy): BookFormValues {
       : '',
     personalNotes: copy.personalNotes ?? '',
     version: copy.version,
-    editionVersion: e.version,
   }
 }
 

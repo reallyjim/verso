@@ -6,6 +6,7 @@ export type BookFormat = NonNullable<Schemas['BookFormat']>
 export type CopyCondition = NonNullable<Schemas['CopyCondition']>
 export type ReadingStatus = NonNullable<Schemas['ReadingStatus']>
 export type ContributorRole = NonNullable<Schemas['ContributorRole']>
+export type EditionSource = Schemas['EditionSource']
 
 // Display names for the API's enum values. `Record<BookFormat, string>` makes the compiler insist on an
 // entry for every value, so a value added to the API (and the regenerated client) cannot be forgotten here.
@@ -38,6 +39,12 @@ export const roleLabels: Record<ContributorRole, string> = {
   Editor: 'Editor',
   Illustrator: 'Illustrator',
   Translator: 'Translator',
+}
+
+export const sourceLabels: Record<EditionSource, string> = {
+  Manual: 'entered by hand',
+  OpenLibrary: 'Open Library',
+  GoogleBooks: 'Google Books',
 }
 
 /** The keys of a label record as a typed array, for building <select> options. */

@@ -842,6 +842,56 @@
         }
       }
     },
+    "/api/lookup/isbn": {
+      "post": {
+        "tags": [
+          "Lookup"
+        ],
+        "operationId": "LookupIsbn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupIsbnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsbnLookupResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/invitations": {
       "get": {
         "tags": [
@@ -1427,6 +1477,13 @@
                 "$ref": "#/components/schemas/EditionInput"
               }
             ]
+          },
+          "editionVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
           }
         }
       },
@@ -1762,6 +1819,41 @@
           }
         }
       },
+      "IsbnLookupResult": {
+        "required": [
+          "outcome",
+          "isbn13",
+          "edition",
+          "ownedCopies",
+          "fromCatalog"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/LookupOutcome"
+          },
+          "isbn13": {
+            "type": "string"
+          },
+          "edition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EditionDto"
+              }
+            ]
+          },
+          "ownedCopies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromCatalog": {
+            "type": "boolean"
+          }
+        }
+      },
       "LoginRequest": {
         "required": [
           "email",
@@ -1776,6 +1868,24 @@
             "type": "string"
           }
         }
+      },
+      "LookupIsbnRequest": {
+        "required": [
+          "isbn"
+        ],
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": "string"
+          }
+        }
+      },
+      "LookupOutcome": {
+        "enum": [
+          "Found",
+          "NotFound",
+          "ProviderUnavailable"
+        ]
       },
       "MeResponse": {
         "required": [
@@ -1991,6 +2101,9 @@
     },
     {
       "name": "Tags"
+    },
+    {
+      "name": "Lookup"
     },
     {
       "name": "Admin"

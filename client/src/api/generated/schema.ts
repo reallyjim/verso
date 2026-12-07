@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookup/isbn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LookupIsbn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invitations": {
         parameters: {
             query?: never;
@@ -323,6 +339,8 @@ export interface components {
             /** Format: uuid */
             editionId?: null | string;
             edition?: null | components["schemas"]["EditionInput"];
+            /** Format: uint32 */
+            editionVersion?: null | number;
         };
         CreatedInvitation: {
             invitation: components["schemas"]["InvitationSummary"];
@@ -401,10 +419,23 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        IsbnLookupResult: {
+            outcome: components["schemas"]["LookupOutcome"];
+            isbn13: string;
+            edition: null | components["schemas"]["EditionDto"];
+            /** Format: int32 */
+            ownedCopies: number;
+            fromCatalog: boolean;
+        };
         LoginRequest: {
             email: string;
             password: string;
         };
+        LookupIsbnRequest: {
+            isbn: string;
+        };
+        /** @enum {unknown} */
+        LookupOutcome: "Found" | "NotFound" | "ProviderUnavailable";
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -1164,6 +1195,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LookupIsbn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupIsbnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IsbnLookupResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */

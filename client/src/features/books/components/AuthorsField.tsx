@@ -5,7 +5,7 @@ import { SelectField } from '@/components/shared/SelectField'
 import { TextField } from '@/components/shared/TextField'
 import { useFieldStatus } from '@/components/shared/use-field-status'
 import { Button } from '@/components/ui/button'
-import { FieldError, FieldLegend, FieldSet } from '@/components/ui/field'
+import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field'
 import { optionsOf, roleLabels } from '@/features/books/labels'
 import type { BookFormValues } from '@/features/books/schemas'
 
@@ -19,7 +19,13 @@ import type { BookFormValues } from '@/features/books/schemas'
  * `useWatch` re-renders this component when "Author unknown" is ticked, to hide the rows. It is how a
  * form's own values drive what it shows, without copying them into separate state.
  */
-export function AuthorsField({ form }: { form: UseFormReturn<BookFormValues> }) {
+export function AuthorsField({
+  form,
+  description,
+}: {
+  form: UseFormReturn<BookFormValues>
+  description?: string
+}) {
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'authors' })
   const hasUnknownAuthor = useWatch({ control: form.control, name: 'hasUnknownAuthor' })
   const { error, errorId } = useFieldStatus(form, 'authors')
@@ -27,6 +33,7 @@ export function AuthorsField({ form }: { form: UseFormReturn<BookFormValues> }) 
   return (
     <FieldSet>
       <FieldLegend variant="label">Authors</FieldLegend>
+      {description && <FieldDescription>{description}</FieldDescription>}
       {!hasUnknownAuthor && (
         <ol className="flex flex-col gap-3">
           {fields.map((field, index) => (

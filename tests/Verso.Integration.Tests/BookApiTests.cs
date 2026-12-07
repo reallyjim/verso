@@ -185,6 +185,30 @@ public class BookApiTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task Correcting_an_existing_edition_while_adding_a_copy_needs_its_current_version()
+    {
+        var client = await AdminClientAsync();
+        var first = await CreateAsync(client, NewBook());
+        var edition = first.GetProperty("edition");
+        var editionId = edition.GetProperty("id").GetString();
+        var corrections = new { title = "The Hobbit (corrected)", authors = new[] { new { name = "J. R. R. Tolkien" } } };
+        var noTags = new { tags = Array.Empty<string>() };
+
+        var withoutVersion = await client.PostAsJsonAsync("/api/copies", new { editionId, edition = corrections, copy = noTags });
+        Assert.Equal(HttpStatusCode.BadRequest, withoutVersion.StatusCode);
+        Assert.True((await ReadJsonAsync(withoutVersion)).GetProperty("errors").TryGetProperty("editionVersion", out _));
+
+        var stale = await client.PostAsJsonAsync("/api/copies",
+            new { editionId, editionVersion = edition.GetProperty("version").GetUInt32() + 1, edition = corrections, copy = noTags });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        var second = await CreateAsync(client,
+            new { editionId, editionVersion = edition.GetProperty("version").GetUInt32(), edition = corrections, copy = noTags });
+        Assert.Equal("The Hobbit (corrected)", second.GetProperty("edition").GetProperty("title").GetString());
+        Assert.Equal([2L], await QueryAsync<long>("SELECT count(*) FROM copies"));
+    }
+
+    [Fact]
     public async Task Deleting_removes_the_copy_but_keeps_the_shared_edition()
     {
         var client = await AdminClientAsync();

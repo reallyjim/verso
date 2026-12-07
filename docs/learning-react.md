@@ -237,3 +237,42 @@ outside React (`toast(...)` can be called from anywhere) that components read wi
   https://www.radix-ui.com/primitives/docs/components/toast
 - Examples: `client/src/components/shared/ConfirmDialog.tsx`, `client/src/lib/toast.ts`,
   `client/src/components/shared/Toaster.tsx`
+
+## Slice (e): add a book by ISBN
+
+### Writing to the URL: `setSearchParams`
+Clicking "Look up" changes nothing but the URL (`/books/new?isbn=978…`). The page re-renders, reads the ISBN
+back with `useSearchParams`, and the lookup query keyed by it runs. Reload, Back and a shared link all show
+the same lookup for free. Think of the query string as the page's view model, and of the handler as a
+redirect to a new state, not a method that changes fields.
+- Docs: https://reactrouter.com/api/hooks/useSearchParams
+- Example: `client/src/routes/NewBookPage.tsx`
+
+### A query that waits: `enabled`, and a POST used as a query
+`useQuery({ enabled: isbn !== null })` does nothing until there is an ISBN. The lookup endpoint is a POST,
+because it saves a new result to the catalog, but asking twice gives the same answer, so it is cached and
+refetched like any read. A mutation (`useMutation`) is for actions that should run once per click.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/disabling-queries
+- Example: `client/src/features/lookup/hooks/useIsbnLookup.ts`
+
+### One pure function behind every ISBN check
+`normalizeScan` is plain TypeScript, with no React, so it is unit-tested like a static C# helper. The lookup
+box, the book form's ISBN field (through a Zod `superRefine`) and, in slice (h), the scanner all call it, so
+they cannot disagree.
+- Docs: https://zod.dev/api#superrefine
+- Examples: `client/src/features/bulk-add/normalizeScan.ts`, `client/src/features/lookup/components/IsbnLookupForm.tsx`
+
+### Branching on a query's state
+A query is always in exactly one of these states: pending, error or success. TypeScript knows which, so after
+`if (lookup.isPending) return …` and `if (lookup.isError) return …`, `lookup.data` is no longer `undefined`.
+The page renders a different block for each answer (found, not found, unavailable), like a `switch` over a
+discriminated union.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/queries#query-basics
+- Example: `client/src/routes/NewBookPage.tsx` (`result()`)
+
+### Deriving values during render
+The "Filled from Open Library." notes are computed from props each time the form renders (`filled(name)`).
+Nothing is stored in state, and no effect keeps anything in step: if a value can be computed from props or
+other state, compute it.
+- Docs: https://react.dev/learn/you-might-not-need-an-effect#updating-state-based-on-props-or-state
+- Example: `client/src/features/books/components/BookForm.tsx`

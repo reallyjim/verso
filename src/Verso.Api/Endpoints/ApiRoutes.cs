@@ -16,6 +16,7 @@ public static class ApiRoutes
         BookEndpoints.MapCopies(api.MapGroup("/copies").RequireAuthorization());
         BookEndpoints.MapEditions(api.MapGroup("/editions").RequireAuthorization());
         BookEndpoints.MapTags(api.MapGroup("/tags").RequireAuthorization());
+        LookupEndpoints.Map(api.MapGroup("/lookup").RequireAuthorization());
         AdminInvitationEndpoints.Map(api.MapGroup("/admin/invitations").RequireAuthorization(Policies.Admin));
     }
 }

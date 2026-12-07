@@ -1,5 +1,6 @@
 using Verso.Application.Common;
 using Verso.Application.Libraries;
+using Verso.Application.Lookup;
 using Verso.Domain.Catalog;
 using Verso.Domain.Common;
 using Verso.Domain.Libraries;
@@ -7,15 +8,18 @@ using Verso.Domain.Libraries;
 namespace Verso.Application.Books;
 
 /// <summary>
-/// Turns an <see cref="EditionInput"/> into a new or updated <see cref="Edition"/>: parses the ISBN, checks it
-/// is not already in the catalog, and reuses existing people for author names (docs/SPEC.md 5.2).
+/// Turns an <see cref="EditionInput"/> (typed by a user) or a provider's <see cref="BookMetadata"/> into a new
+/// or updated <see cref="Edition"/>: parses the ISBN, checks it is not already in the catalog, and reuses
+/// existing people for author names and provider keys (docs/SPEC.md 5.2).
 /// </summary>
 public sealed class EditionWriter(IEditionRepository editions, IPersonRepository people)
 {
+    private const int MaxProviderAuthors = 20;
+
     public async Task<Edition> CreateAsync(EditionInput input, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var isbn = await ParseUnusedIsbnAsync(input.Isbn, exceptEditionId: null, cancellationToken);
-        var contributors = await ResolveContributorsAsync(input.Authors, now, cancellationToken);
+        var contributors = await ResolveContributorsAsync(Wanted(input.Authors), now, cancellationToken);
         var edition = Edition.Create(Details(input), contributors, now, isbn, input.HasUnknownAuthor);
         editions.Add(edition);
         return edition;
@@ -24,14 +28,55 @@ public sealed class EditionWriter(IEditionRepository editions, IPersonRepository
     public async Task UpdateAsync(Edition edition, EditionInput input, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var isbn = await ParseUnusedIsbnAsync(input.Isbn, edition.Id, cancellationToken);
-        var contributors = await ResolveContributorsAsync(input.Authors, now, cancellationToken);
+        var contributors = await ResolveContributorsAsync(Wanted(input.Authors), now, cancellationToken);
         edition.Update(Details(input), contributors, now, input.HasUnknownAuthor);
         edition.SetIsbn(isbn);
+    }
+
+    /// <summary>
+    /// Adds a looked-up edition to the catalog. Provider data is cleaned rather than rejected: over-long text
+    /// is cut, and an impossible year or page count is dropped, because a partial result is still useful
+    /// (docs/SPEC.md 8.4). With no author at all, the edition is marked "author unknown"; the user can fix it.
+    /// </summary>
+    public async Task<Edition> CreateFromProviderAsync(BookMetadata data, Isbn isbn, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var wanted = data.Authors
+            .Select(a => new WantedPerson(Clip(a.Name, Person.NameMaxLength) ?? "", ContributorRole.Author, Clip(a.ProviderKey, Person.ProviderKeyMaxLength)))
+            .Where(a => a.Name.Length > 0)
+            .DistinctBy(a => Person.NormalizeName(a.Name))
+            .Take(MaxProviderAuthors)
+            .ToList();
+        var contributors = await ResolveContributorsAsync(wanted, now, cancellationToken);
+
+        var details = new EditionDetails(
+            Clip(data.Title, Edition.TitleMaxLength) ?? "",
+            Clip(data.Subtitle, Edition.SubtitleMaxLength),
+            Clip(data.EditionStatement, Edition.EditionStatementMaxLength),
+            Clip(data.Publisher, Edition.PublisherMaxLength),
+            data.PublicationYear is >= Edition.MinPublicationYear and var year && year <= now.Year + 2 ? year : null,
+            data.PageCount is >= 1 and <= Edition.MaxPageCount ? data.PageCount : null,
+            Clip(data.Language, Edition.LanguageMaxLength),
+            Clip(data.Description, Edition.DescriptionMaxLength),
+            data.Format);
+        var edition = Edition.Create(
+            details, contributors, now, isbn, hasUnknownAuthor: contributors.Count == 0, data.Source,
+            Clip(data.SourceKey, Edition.SourceKeyMaxLength), data.Subjects);
+        editions.Add(edition);
+        return edition;
+    }
+
+    private static string? Clip(string? value, int maxLength)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength].TrimEnd();
     }
 
     private static EditionDetails Details(EditionInput input) => new(
         input.Title, input.Subtitle, input.EditionStatement, input.Publisher, input.PublicationYear,
         input.PageCount, input.Language, input.Description, input.Format);
+
+    private static List<WantedPerson> Wanted(IReadOnlyList<ContributorInput>? authors) =>
+        (authors ?? []).Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => new WantedPerson(a.Name, a.Role, null)).ToList();
 
     private async Task<Isbn?> ParseUnusedIsbnAsync(string? input, Guid? exceptEditionId, CancellationToken cancellationToken)
     {
@@ -49,34 +94,42 @@ public sealed class EditionWriter(IEditionRepository editions, IPersonRepository
         return isbn;
     }
 
-    private async Task<List<Contribution>> ResolveContributorsAsync(
-        IReadOnlyList<ContributorInput>? authors, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        authors ??= [];
-        var wanted = authors
-            .Where(a => !string.IsNullOrWhiteSpace(a.Name))
-            .Select(a => (Input: a, Normalized: Person.NormalizeName(a.Name)))
-            .ToList();
-        var existing = await people.FindByNormalizedNamesAsync(wanted.Select(w => w.Normalized).Distinct().ToList(), cancellationToken);
+    private sealed record WantedPerson(string Name, ContributorRole Role, string? ProviderKey);
 
-        // One person per normalized name. Prefer a manually entered person over a provider's, so manual
-        // entries stay consistent with each other; slice (e) matches provider authors by their key.
-        var byName = existing
+    /// <summary>
+    /// Finds or creates one person per wanted contributor:
+    /// - a provider author with a key matches the person with that key, or else a manually entered person
+    ///   with the same name (a different key means a different person who shares the name);
+    /// - a name without a key matches a person with that name, preferring a manually entered one, so manual
+    ///   entries stay consistent with each other.
+    /// </summary>
+    private async Task<List<Contribution>> ResolveContributorsAsync(
+        List<WantedPerson> wanted, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var keys = wanted.Where(w => w.ProviderKey is not null).Select(w => w.ProviderKey!).Distinct().ToList();
+        var names = wanted.Select(w => Person.NormalizeName(w.Name)).Distinct().ToList();
+        var known = (await people.FindByProviderKeysAsync(keys, cancellationToken))
+            .Concat(await people.FindByNormalizedNamesAsync(names, cancellationToken))
+            .DistinctBy(p => p.Id)
             .OrderBy(p => p.ProviderKey is null ? 0 : 1)
-            .GroupBy(p => p.NormalizedName)
-            .ToDictionary(g => g.Key, g => g.First());
+            .ToList();
 
         var contributors = new List<Contribution>(wanted.Count);
-        foreach (var (input, normalized) in wanted)
+        foreach (var w in wanted)
         {
-            if (!byName.TryGetValue(normalized, out var person))
+            var normalized = Person.NormalizeName(w.Name);
+            var person = w.ProviderKey is { } key
+                ? known.FirstOrDefault(p => p.ProviderKey == key)
+                  ?? known.FirstOrDefault(p => p.ProviderKey is null && p.NormalizedName == normalized)
+                : known.FirstOrDefault(p => p.NormalizedName == normalized);
+            if (person is null)
             {
-                person = Person.Create(input.Name, now);
+                person = Person.Create(w.Name, now, providerKey: w.ProviderKey);
                 people.Add(person);
-                byName[normalized] = person;
+                known.Add(person); // the same new name twice in one edition is one person
             }
 
-            contributors.Add(new Contribution(person, input.Role));
+            contributors.Add(new Contribution(person, w.Role));
         }
 
         return contributors;

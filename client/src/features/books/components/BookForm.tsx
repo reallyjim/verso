@@ -24,6 +24,11 @@ interface BookFormProps {
   onSubmit: (values: BookFormValues, initialValues: BookFormValues) => Promise<unknown>
   /** Called instead of showing an error when the server answers 409 (someone else changed the book). */
   onConflict?: () => void
+  /**
+   * The book database the starting values came from (after an ISBN lookup). Each field it filled says so,
+   * so the user knows what to check (docs/SPEC.md 8.1).
+   */
+  filledFrom?: string
 }
 
 /**
@@ -31,13 +36,27 @@ interface BookFormProps {
  * The pages decide what saving means (create or update); this component owns the fields, validation and
  * error display.
  */
-export function BookForm({ defaultValues, submitLabel, cancelTo, onSubmit, onConflict }: BookFormProps) {
+export function BookForm({
+  defaultValues,
+  submitLabel,
+  cancelTo,
+  onSubmit,
+  onConflict,
+  filledFrom,
+}: BookFormProps) {
   // defaultValues are read once, when the form mounts. To start over from new data, the page remounts
   // the form by changing its `key`.
   const form = useForm<BookFormValues>({ resolver: zodResolver(bookFormSchema), defaultValues })
   const { isSubmitting } = useFormState({ control: form.control })
   const isSigned = useWatch({ control: form.control, name: 'isSigned' })
   const [formError, setFormError] = useState<string | null>(null)
+
+  // A plain function computed during render: no state or effect needed, since it only reads props.
+  const filled = (name: keyof BookFormValues) => {
+    const start = defaultValues[name]
+    const hasValue = Array.isArray(start) ? start.length > 0 : start !== '' && start !== undefined
+    return filledFrom && hasValue ? `Filled from ${filledFrom}.` : undefined
+  }
 
   // handleSubmit validates first; the callback only runs with valid values. While the returned promise is
   // pending, isSubmitting is true, which disables the button.
@@ -62,9 +81,9 @@ export function BookForm({ defaultValues, submitLabel, cancelTo, onSubmit, onCon
         <FieldSet>
           <FieldLegend>Book</FieldLegend>
           <FieldGroup>
-            <TextField form={form} name="title" label="Title" />
-            <TextField form={form} name="subtitle" label="Subtitle" />
-            <AuthorsField form={form} />
+            <TextField form={form} name="title" label="Title" description={filled('title')} />
+            <TextField form={form} name="subtitle" label="Subtitle" description={filled('subtitle')} />
+            <AuthorsField form={form} description={filled('authors')} />
             <div className="grid gap-5 sm:grid-cols-2">
               <TextField
                 form={form}
@@ -79,19 +98,45 @@ export function BookForm({ defaultValues, submitLabel, cancelTo, onSubmit, onCon
                 label="Format"
                 options={optionsOf(formatLabels)}
                 emptyLabel="Not specified"
+                description={filled('format')}
               />
-              <TextField form={form} name="publisher" label="Publisher" />
-              <TextField form={form} name="publicationYear" label="Year published" inputMode="numeric" />
+              <TextField form={form} name="publisher" label="Publisher" description={filled('publisher')} />
+              <TextField
+                form={form}
+                name="publicationYear"
+                label="Year published"
+                inputMode="numeric"
+                description={filled('publicationYear')}
+              />
               <TextField
                 form={form}
                 name="editionStatement"
                 label="Edition"
                 placeholder="e.g. 2nd printing"
+                description={filled('editionStatement')}
               />
-              <TextField form={form} name="pageCount" label="Pages" inputMode="numeric" />
-              <TextField form={form} name="language" label="Language" placeholder="e.g. en" />
+              <TextField
+                form={form}
+                name="pageCount"
+                label="Pages"
+                inputMode="numeric"
+                description={filled('pageCount')}
+              />
+              <TextField
+                form={form}
+                name="language"
+                label="Language"
+                placeholder="e.g. en"
+                description={filled('language')}
+              />
             </div>
-            <TextareaField form={form} name="description" label="Description" rows={4} />
+            <TextareaField
+              form={form}
+              name="description"
+              label="Description"
+              rows={4}
+              description={filled('description')}
+            />
           </FieldGroup>
         </FieldSet>
 

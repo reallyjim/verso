@@ -74,3 +74,23 @@ export const copyList = (items: CopySummary[], total = items.length, page = 1) =
   http.get('*/api/copies', () => HttpResponse.json({ items, total, page, pageSize: 24 }))
 
 export const copyDetail = (copy: Copy) => http.get(`*/api/copies/${copy.id}`, () => HttpResponse.json(copy))
+
+type IsbnLookupResult = components['schemas']['IsbnLookupResult']
+
+/** The Hobbit as Open Library returns it from POST /api/lookup/isbn. */
+export const hobbitLookup: IsbnLookupResult = {
+  outcome: 'Found',
+  isbn13: '9780261102217',
+  edition: { ...hobbit.edition, source: 'OpenLibrary' },
+  ownedCopies: 0,
+  fromCatalog: false,
+}
+
+/** Answers every lookup with `result`, and records the ISBNs asked for in `asked`. */
+export function lookupAnswers(result: Partial<IsbnLookupResult>, asked: string[] = []) {
+  return http.post('*/api/lookup/isbn', async ({ request }) => {
+    const { isbn } = (await request.json()) as { isbn: string }
+    asked.push(isbn)
+    return HttpResponse.json({ ...hobbitLookup, isbn13: isbn, ...result })
+  })
+}

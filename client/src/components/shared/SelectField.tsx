@@ -1,6 +1,6 @@
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
 import { useFieldStatus } from '@/components/shared/use-field-status'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 interface SelectFieldProps<T extends FieldValues> {
@@ -10,6 +10,7 @@ interface SelectFieldProps<T extends FieldValues> {
   options: { value: string; label: string }[]
   /** Adds a first option with the value "" (nothing chosen), labelled with this text. */
   emptyLabel?: string
+  description?: string
 }
 
 /**
@@ -22,8 +23,9 @@ export function SelectField<T extends FieldValues>({
   label,
   options,
   emptyLabel,
+  description,
 }: SelectFieldProps<T>) {
-  const { id, error, errorId, inputProps } = useFieldStatus(form, name)
+  const { id, error, errorId, descriptionId, inputProps } = useFieldStatus(form, name, Boolean(description))
 
   return (
     <Field data-invalid={error ? true : undefined}>
@@ -36,6 +38,7 @@ export function SelectField<T extends FieldValues>({
           </NativeSelectOption>
         ))}
       </NativeSelect>
+      {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
       <FieldError id={errorId} errors={[error]} />
     </Field>
   )

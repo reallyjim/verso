@@ -3,10 +3,11 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (d) complete: skeletons, configuration, health check, the SPA served by the API,
-the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations), and
-books: the library page, book detail, and adding, editing and deleting books by hand. ISBN lookup, covers,
-search and filters, bulk add and export come next.
+**Status:** slices (a) to (e) complete: skeletons, configuration, health check, the SPA served by the API,
+the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
+books (the library page, book detail, and adding, editing and deleting books by hand), and adding a book by
+ISBN lookup (Open Library, with Google Books as an optional fallback). Covers, search and filters, bulk add
+and export come next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -26,6 +27,7 @@ a required one is absent. `.env` is git-ignored.
 | `APP_BASE_URL` | Yes | Used to build invitation links |
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
 | `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
+| `OPENLIBRARY_BASE_URL` | No | Replaces `https://openlibrary.org/`; only for pointing end-to-end tests at a stub server |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
 
 ## Accounts and sign-in
@@ -127,23 +129,32 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in and book tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`) change the admin's password and
-create accounts and books, so they are skipped unless you point them at a **throwaway** stack with a fresh
-database (the sign-in tests expect the admin's first sign-in and run first):
+The sign-in, book and lookup tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`, `e2e/lookup.spec.ts`)
+change the admin's password and create accounts and books, so they are skipped unless you point them at a
+**throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
+The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
+server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests
+also need `E2E_STUBBED_LOOKUP=1`:
 
 ```bash
 docker network create verso-e2e
 docker run -d --rm --name verso-e2e-db --network verso-e2e \
   -e POSTGRES_DB=verso -e POSTGRES_USER=verso_app -e POSTGRES_PASSWORD=e2e postgres:17-alpine
+docker run -d --rm --name verso-e2e-books --network verso-e2e \
+  -v "$PWD/tests/fixtures/openlibrary:/usr/share/nginx/html:ro" nginx:alpine
 E2E_ENV="-e POSTGRES_HOST=verso-e2e-db -e POSTGRES_DB=verso -e POSTGRES_USER=verso_app -e POSTGRES_PASSWORD=e2e \
   -e ADMIN_EMAIL=admin@e2e.test -e ADMIN_INITIAL_PASSWORD=e2e-initial-pass-1 \
-  -e APP_BASE_URL=http://localhost:18080 -e OPENLIBRARY_USER_AGENT=Verso-e2e/1.0"
+  -e APP_BASE_URL=http://localhost:18080 -e OPENLIBRARY_USER_AGENT=Verso-e2e/1.0 \
+  -e OPENLIBRARY_BASE_URL=http://verso-e2e-books"
 docker build -t verso .
 docker run --rm --network verso-e2e $E2E_ENV verso migrate
 docker run -d --rm --name verso-e2e-app --network verso-e2e -p 18080:8080 $E2E_ENV verso
 
 cd client && E2E_BASE_URL=http://localhost:18080 E2E_ADMIN_EMAIL=admin@e2e.test \
-  E2E_ADMIN_PASSWORD=e2e-initial-pass-1 npm run e2e
+  E2E_ADMIN_PASSWORD=e2e-initial-pass-1 E2E_STUBBED_LOOKUP=1 npm run e2e
 
-docker rm -f verso-e2e-app verso-e2e-db && docker network rm verso-e2e
+docker rm -f verso-e2e-app verso-e2e-db verso-e2e-books && docker network rm verso-e2e
 ```
+
+Backend tests never call Open Library or Google Books either: every provider HttpClient in the test host
+answers from the same recorded files (`tests/fixtures`, whose README says where each file came from).

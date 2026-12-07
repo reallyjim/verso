@@ -1,7 +1,11 @@
 using Verso.Application.Accounts;
+using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
+using Verso.Application.Lookup;
 using Verso.Domain.Accounts;
+using Verso.Domain.Catalog;
+using Verso.Domain.Common;
 using Verso.Domain.Libraries;
 
 namespace Verso.Application.Tests;
@@ -85,4 +89,64 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
 internal sealed class FakeCurrentUser : ICurrentUser
 {
     public Guid UserId { get; } = Guid.CreateVersion7();
+}
+
+internal sealed class FakeEditions : IEditionRepository
+{
+    public List<Edition> All { get; } = [];
+
+    public void Add(Edition edition) => All.Add(edition);
+
+    public Task<Edition?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(All.SingleOrDefault(e => e.Id == id));
+
+    public Task<Edition?> FindByIsbnAsync(string isbn13, CancellationToken cancellationToken) =>
+        Task.FromResult(All.SingleOrDefault(e => e.Isbn13 == isbn13));
+
+    public Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken) =>
+        Task.FromResult(All.Any(e => e.Isbn13 == isbn13 && e.Id != exceptEditionId));
+}
+
+internal sealed class FakePeople : IPersonRepository
+{
+    public List<Person> All { get; } = [];
+
+    public void Add(Person person) => All.Add(person);
+
+    public Task<IReadOnlyList<Person>> FindByNormalizedNamesAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Person>>(All.Where(p => normalizedNames.Contains(p.NormalizedName)).ToList());
+
+    public Task<IReadOnlyList<Person>> FindByProviderKeysAsync(IReadOnlyCollection<string> providerKeys, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Person>>(All.Where(p => p.ProviderKey is not null && providerKeys.Contains(p.ProviderKey)).ToList());
+}
+
+/// <summary>The current library's copies; only what the lookup needs.</summary>
+internal sealed class FakeCopies : ICopyRepository
+{
+    public List<Copy> All { get; } = [];
+
+    public void Add(Copy copy) => All.Add(copy);
+
+    public void Remove(Copy copy) => All.Remove(copy);
+
+    public Task<Copy?> FindByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(All.SingleOrDefault(c => c.Id == id));
+
+    public Task<bool> AnyOfEditionAsync(Guid editionId, CancellationToken cancellationToken) => Task.FromResult(All.Any(c => c.EditionId == editionId));
+
+    public Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken) => Task.FromResult(All.Count(c => c.EditionId == editionId));
+
+    public Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+}
+
+/// <summary>A provider that answers from a canned result, counts its calls, and can be made to fail.</summary>
+internal sealed class FakeProvider(BookMetadata? result = null, bool unavailable = false) : IBookMetadataProvider
+{
+    public int Calls { get; private set; }
+
+    public Task<BookMetadata?> FindByIsbnAsync(Isbn isbn, CancellationToken cancellationToken)
+    {
+        Calls++;
+        return unavailable ? throw new BookProviderUnavailableException("Fake") : Task.FromResult(result);
+    }
 }

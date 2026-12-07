@@ -49,8 +49,9 @@ describe('book form schema', () => {
       ['isbn', 'pageCount', 'publicationYear', 'purchasePrice', 'purchasePriceCurrency', 'title'].sort(),
     )
     expect(
-      errorsFor({ ...valid, isbn: '0-261-10221-x', publicationYear: '1937', purchasePrice: '12.5' }),
+      errorsFor({ ...valid, isbn: '0-261-10221-4', publicationYear: '1937', purchasePrice: '12.5' }),
     ).toEqual({})
+    expect(errorsFor({ ...valid, isbn: '0-261-10221-5' })).toHaveProperty('isbn') // wrong check digit
   })
 })
 

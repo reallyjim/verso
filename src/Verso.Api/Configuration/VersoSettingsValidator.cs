@@ -22,17 +22,23 @@ public sealed class VersoSettingsValidator : IValidateOptions<VersoSettings>
         Require(options.AppBaseUrl, VersoSettings.AppBaseUrlKey, failures);
         Require(options.OpenLibraryUserAgent, VersoSettings.OpenLibraryUserAgentKey, failures);
 
-        if (options.AppBaseUrl.Length > 0
-            && !(Uri.TryCreate(options.AppBaseUrl, UriKind.Absolute, out var uri)
-                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)))
+        if (options.AppBaseUrl.Length > 0 && !IsHttpUrl(options.AppBaseUrl))
         {
             failures.Add($"{VersoSettings.AppBaseUrlKey} must be an absolute http(s) URL, for example http://localhost:8080.");
+        }
+
+        if (options.OpenLibraryBaseUrl is { } openLibrary && !IsHttpUrl(openLibrary))
+        {
+            failures.Add($"{VersoSettings.OpenLibraryBaseUrlKey} must be an absolute http(s) URL when set.");
         }
 
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures.Select(f => $"Configuration error: {f}"));
     }
+
+    private static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     private static void Require(string? value, string key, List<string> failures, string hint = "")
     {

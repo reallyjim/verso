@@ -7,6 +7,7 @@ using Verso.Api.Configuration;
 using Verso.Api.Endpoints;
 using Verso.Api.Hosting;
 using Verso.Application;
+using Verso.Infrastructure.BookProviders;
 using Verso.Infrastructure.Persistence;
 
 // `dotnet Verso.Api.dll migrate` applies database migrations and exits (docs/SPEC.md 6). Docker Compose
@@ -52,6 +53,14 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddVersoPersistence(provider => Settings(provider).ConnectionString());
 builder.Services.AddVersoApplication(provider => new Uri(Settings(provider).AppBaseUrl));
 builder.Services.AddVersoAuth();
+builder.Services.AddVersoBookProviders(provider =>
+{
+    var settings = Settings(provider);
+    return new BookProviderOptions(
+        settings.OpenLibraryUserAgent,
+        settings.GoogleBooksApiKey,
+        settings.OpenLibraryBaseUrl is { } url ? new Uri(url) : null);
+});
 
 // Enums travel as strings ("Admin", not 1), in JSON and in the OpenAPI document (docs/SPEC.md 11.1).
 builder.Services.ConfigureHttpJsonOptions(options =>

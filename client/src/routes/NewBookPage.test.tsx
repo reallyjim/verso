@@ -89,7 +89,7 @@ describe('NewBookPage', () => {
 
     await user.type(await screen.findByLabelText('Title'), 'Dune')
     await user.type(screen.getByLabelText('Contributor 1'), 'Frank Herbert')
-    await user.type(screen.getByLabelText('ISBN'), '9780441013594')
+    await user.type(screen.getByLabelText('ISBN'), '9780441013593')
     await user.click(screen.getByRole('button', { name: 'Add book' }))
 
     expect(await screen.findByText('This is not a valid ISBN-10 or ISBN-13.')).toBeInTheDocument()

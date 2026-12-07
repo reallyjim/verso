@@ -102,10 +102,11 @@ public sealed record CopyInput(
     string? PersonalNotes = null);
 
 /// <summary>
-/// Adds a copy of an existing edition (<see cref="EditionId"/>) or of a new, manually entered one
-/// (<see cref="Edition"/>): exactly one of the two. A new edition and its copy are saved together.
+/// Adds a copy of an existing edition (<see cref="EditionId"/>, e.g. from an ISBN lookup) or of a new,
+/// manually entered one (<see cref="Edition"/>). With both, the existing edition is first updated with the
+/// user's corrections, which needs <see cref="EditionVersion"/> to detect a stale edit. Everything is saved together.
 /// </summary>
-public sealed record CreateCopyCommand(CopyInput Copy, Guid? EditionId = null, EditionInput? Edition = null);
+public sealed record CreateCopyCommand(CopyInput Copy, Guid? EditionId = null, EditionInput? Edition = null, uint? EditionVersion = null);
 
 /// <summary>
 /// Updates a copy and, when <see cref="Edition"/> is given, its edition too, in one save. Both versions must

@@ -40,13 +40,26 @@ public sealed class CreateCopy(
         var now = time.GetUtcNow();
         var libraryId = currentLibrary.RequireId();
 
-        var edition = (command.EditionId, command.Edition) switch
+        var edition = command switch
         {
-            ({ } editionId, null) => await editions.FindByIdAsync(editionId, cancellationToken)
+            { EditionId: { } editionId } => await editions.FindByIdAsync(editionId, cancellationToken)
                 ?? throw ValidationFailedException.For("editionId", "This edition does not exist."),
-            (null, { } input) => await editionWriter.CreateAsync(input, now, cancellationToken),
-            _ => throw ValidationFailedException.For("edition", "Give either an existing edition or a new one, not both."),
+            { Edition: { } input } => await editionWriter.CreateAsync(input, now, cancellationToken),
+            _ => throw ValidationFailedException.For("edition", "Give an existing edition, a new one, or both to correct an existing one."),
         };
+
+        if (command is { EditionId: not null, Edition: { } corrections })
+        {
+            // Corrections to a looked-up edition before saving the copy. docs/SPEC.md 5.4: in v1 this edits
+            // the shared catalog record directly.
+            if (command.EditionVersion is not { } editionVersion)
+            {
+                throw ValidationFailedException.For("editionVersion", "Send the edition's version with edition changes.");
+            }
+
+            unitOfWork.ExpectVersion(edition, editionVersion);
+            await editionWriter.UpdateAsync(edition, corrections, now, cancellationToken);
+        }
 
         var copy = Copy.Create(libraryId, edition.Id, command.Copy.ToDetails(), now);
         copy.SetTags(await tagResolver.ResolveAsync(libraryId, command.Copy.Tags, now, cancellationToken), now);

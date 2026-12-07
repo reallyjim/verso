@@ -1,42 +1,12 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { hasThrowawayStack, signIn } from './helpers.ts'
 
 /**
  * Manual add, edit with a signed note, and delete (docs/SPEC.md 17), end to end.
  *
- * Like auth.spec.ts, this changes data, so it runs only against a throwaway stack (E2E_ADMIN_EMAIL and
- * E2E_ADMIN_PASSWORD; see README, "Tests"). playwright.config.ts runs auth.spec.ts first; this signs in
- * with the password it chose, or does the first-run change itself when run on its own (--project chromium).
+ * Like auth.spec.ts, this changes data, so it runs only against a throwaway stack (see e2e/helpers.ts).
  */
-const adminEmail = process.env.E2E_ADMIN_EMAIL ?? ''
-const initialPassword = process.env.E2E_ADMIN_PASSWORD ?? ''
-const changedPassword = `${initialPassword}-changed`
-
-test.skip(
-  !adminEmail || !initialPassword,
-  'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run against a throwaway stack.',
-)
-
-async function signIn(page: Page) {
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(adminEmail)
-  await page.getByLabel('Password', { exact: true }).fill(changedPassword)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  const changePassword = page.getByRole('heading', { name: 'Choose a new password' })
-  const library = page.getByRole('heading', { name: 'Library' })
-  const wrongPassword = page.getByText('Invalid email or password.')
-  await expect(library.or(changePassword).or(wrongPassword)).toBeVisible()
-
-  if (await wrongPassword.isVisible()) {
-    // auth.spec.ts has not run on this stack yet: sign in with the initial password and change it.
-    await page.getByLabel('Password', { exact: true }).fill(initialPassword)
-    await page.getByRole('button', { name: 'Sign in' }).click()
-    await page.getByLabel('Current password').fill(initialPassword)
-    await page.getByLabel('New password', { exact: true }).fill(changedPassword)
-    await page.getByLabel('Confirm new password').fill(changedPassword)
-    await page.getByRole('button', { name: 'Change password' }).click()
-  }
-  await expect(library).toBeVisible()
-}
+test.skip(!hasThrowawayStack, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run against a throwaway stack.')
 
 test('add a book by hand, edit it with a signed note, and delete it', async ({ page }) => {
   const title = `E2E Book ${String(Date.now())}`

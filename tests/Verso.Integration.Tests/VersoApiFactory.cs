@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Verso.Infrastructure.BookProviders;
+using Verso.Integration.Tests.BookProviders;
 
 namespace Verso.Integration.Tests;
 
@@ -11,12 +13,16 @@ namespace Verso.Integration.Tests;
 /// Starts the real API in-process against a test database. Configuration is supplied here instead of
 /// from a .env file or the machine's environment, so tests behave the same everywhere. The "Testing"
 /// environment also keeps Program.cs from loading a developer's .env or applying migrations.
+/// The book providers always talk to <see cref="BookApis"/> (recorded responses), never to the internet.
 /// </summary>
 public sealed class VersoApiFactory(
     Dictionary<string, string?> settings, string? webRoot = null, TimeProvider? time = null) : WebApplicationFactory<Program>
 {
     public const string AdminEmail = "admin@verso.test";
     public const string AdminInitialPassword = "initial-password-123";
+
+    /// <summary>The stand-in for Open Library and Google Books that every provider HttpClient uses.</summary>
+    public RecordedBookApis BookApis { get; } = new();
 
     public static Dictionary<string, string?> ValidSettings(string connectionString) => new()
     {
@@ -45,10 +51,17 @@ public sealed class VersoApiFactory(
         }
 
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
-        if (time is not null)
+        builder.ConfigureTestServices(services =>
         {
-            builder.ConfigureTestServices(services => services.AddSingleton(time));
-        }
+            if (time is not null)
+            {
+                services.AddSingleton(time);
+            }
+
+            // Registered after the app's own configuration, so these primary handlers win.
+            services.AddHttpClient(OpenLibraryProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+            services.AddHttpClient(GoogleBooksProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+        });
     }
 }
 

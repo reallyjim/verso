@@ -21,6 +21,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Recorded provider responses, shared with the end-to-end tests (see tests/fixtures/README.md). -->
+  <ItemGroup>
+    <None Include="..\fixtures\**\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Verso.Api\Verso.Api.csproj" />
     <ProjectReference Include="..\..\src\Verso.Infrastructure\Verso.Infrastructure.csproj" />

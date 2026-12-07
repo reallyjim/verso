@@ -15,6 +15,11 @@ internal sealed class EditionRepository(VersoDbContext db) : IEditionRepository
             .Include(e => e.Contributors).ThenInclude(c => c.Person)
             .SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
 
+    public Task<Edition?> FindByIsbnAsync(string isbn13, CancellationToken cancellationToken) =>
+        db.Editions
+            .Include(e => e.Contributors).ThenInclude(c => c.Person)
+            .SingleOrDefaultAsync(e => e.Isbn13 == isbn13, cancellationToken);
+
     public Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken) =>
         db.Editions.AnyAsync(e => e.Isbn13 == isbn13 && e.Id != exceptEditionId, cancellationToken);
 }
@@ -28,6 +33,12 @@ internal sealed class PersonRepository(VersoDbContext db) : IPersonRepository
         normalizedNames.Count == 0
             ? []
             : await db.People.Where(p => normalizedNames.Contains(p.NormalizedName)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Person>> FindByProviderKeysAsync(
+        IReadOnlyCollection<string> providerKeys, CancellationToken cancellationToken) =>
+        providerKeys.Count == 0
+            ? []
+            : await db.People.Where(p => p.ProviderKey != null && providerKeys.Contains(p.ProviderKey)).ToListAsync(cancellationToken);
 }
 
 /// <summary>Every query here passes through the library query filter on copies (docs/SPEC.md 6).</summary>
@@ -42,6 +53,9 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
 
     public Task<bool> AnyOfEditionAsync(Guid editionId, CancellationToken cancellationToken) =>
         db.Copies.AnyAsync(c => c.EditionId == editionId, cancellationToken);
+
+    public Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken) =>
+        db.Copies.CountAsync(c => c.EditionId == editionId, cancellationToken);
 
     public async Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken)
     {
