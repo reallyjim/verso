@@ -1,3 +1,5 @@
+using Npgsql;
+
 namespace Verso.Api.Configuration;
 
 /// <summary>
@@ -19,7 +21,6 @@ public sealed class VersoSettings
     public string? PostgresUser { get; set; }
     public string? PostgresPassword { get; set; }
 
-    // Not in the spec's variable table; added so the same code works locally (localhost) and in Compose (db).
     public string PostgresHost { get; set; } = "localhost";
     public int PostgresPort { get; set; } = 5432;
 
@@ -30,6 +31,17 @@ public sealed class VersoSettings
     public string CoversPath { get; set; } = "/data/covers";
     public string? AdminEmail { get; set; }
     public string? AdminInitialPassword { get; set; }
+
+    /// <summary>DATABASE_CONNECTION when set; otherwise a connection string built from the POSTGRES_* values.</summary>
+    public string ConnectionString() =>
+        DatabaseConnection ?? new NpgsqlConnectionStringBuilder
+        {
+            Host = PostgresHost,
+            Port = PostgresPort,
+            Database = PostgresDb,
+            Username = PostgresUser,
+            Password = PostgresPassword,
+        }.ConnectionString;
 
     /// <summary>Fills this instance from configuration (environment variables) using the variable names above.</summary>
     public void Load(IConfiguration configuration)

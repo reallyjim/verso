@@ -385,7 +385,8 @@ Loaded locally with DotNetEnv and passed through `env_file` in Docker Compose. `
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Yes | Postgres container and connection |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Yes | Postgres connection |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | No | Postgres server location (default `localhost`, `5432`) |
 | `DATABASE_CONNECTION` | No | Full connection string override; otherwise built from the `POSTGRES_*` values |
 | `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD` | First run | Bootstrap admin |
 | `APP_BASE_URL` | Yes | Used to build invitation links |
@@ -398,15 +399,15 @@ Secrets are never logged and never committed. The app fails fast at startup with
 ## 15. Deployment and Development Workflow
 
 ### 15.1 Docker Compose (production-like, local)
-- Services: `app` (ASP.NET Core serving the API and the compiled SPA; non-root user) and `db` (Postgres, official image, pinned major version).
+- Services: `app` only (ASP.NET Core serving the API and the compiled SPA; non-root user). Postgres is an existing external server (`192.168.1.76:5432`, database `verso`, user `verso_app`), not a Compose service; the app reaches it through `POSTGRES_HOST` and `POSTGRES_PORT`. The `verso_app` role must be able to create tables, and `pg_trgm` must be installable by it or pre-created by a superuser.
 - Multi-stage Dockerfile: (1) a Node stage builds `client/` with Vite; (2) a .NET SDK stage publishes the API; (3) the runtime stage copies the published API and the SPA build output into `wwwroot`.
-- Volumes: `pgdata` for the database, `covers` for images. Health checks on both services; `app` waits for `db` to be healthy.
+- Volumes: `covers` for images. Health check on `app` (`/healthz`).
 - Migrations run through an explicit command or a startup step that is safe to run repeatedly.
 - HTTPS is expected to be terminated by a reverse proxy when exposed beyond localhost. The app must honor forwarded headers.
 - Document backup in the README: `pg_dump` for the database and a copy of the covers volume.
 
 ### 15.2 Local development
-- Run Postgres from Compose (`docker compose up db`), the API with `dotnet watch`, and the SPA with the Vite dev server (`npm run dev`). Vite proxies `/api` to the API, so the browser sees a single origin and cookies and anti-forgery behave as in production.
+- Use the same external Postgres server (configured in `.env`), run the API with `dotnet watch`, and the SPA with the Vite dev server (`npm run dev`). Vite proxies `/api` to the API, so the browser sees a single origin and cookies and anti-forgery behave as in production.
 - A script or `npm` command regenerates the API client from the OpenAPI document. The generated client is committed, and a CI/test check fails if it is out of date.
 
 ## 16. Non-Functional Requirements

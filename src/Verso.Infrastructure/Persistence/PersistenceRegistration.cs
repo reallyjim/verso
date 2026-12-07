@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Verso.Infrastructure.Persistence;
+
+public static class PersistenceRegistration
+{
+    /// <summary>
+    /// Registers <see cref="VersoDbContext"/> (scoped, one per request) for Postgres. The connection string is
+    /// resolved when the first context is created, after configuration has been validated.
+    /// </summary>
+    public static IServiceCollection AddVersoPersistence(
+        this IServiceCollection services, Func<IServiceProvider, string> connectionString) =>
+        services.AddDbContext<VersoDbContext>((provider, options) => Configure(options, connectionString(provider)));
+
+    /// <summary>The one place the database provider is configured, shared by the app, tests and design-time tools.</summary>
+    public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
+        options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSnakeCaseNamingConvention();
+
+    /// <summary>
+    /// Applies pending migrations. Safe to run repeatedly: applied migrations are skipped, and EF Core takes
+    /// a database lock so two instances starting together cannot both migrate.
+    /// </summary>
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<VersoDbContext>();
+        await db.Database.MigrateAsync(cancellationToken);
+    }
+}

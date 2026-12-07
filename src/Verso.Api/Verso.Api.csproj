@@ -13,6 +13,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- wwwroot is filled only by the Docker build (the compiled SPA). Static web assets would record
+         wwwroot in a build manifest and crash Development startup if the folder later disappears. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
 </Project>

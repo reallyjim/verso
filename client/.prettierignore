@@ -1,0 +1,5 @@
+dist
+src/api/generated
+src/components/ui
+playwright-report
+test-results

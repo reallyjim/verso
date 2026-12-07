@@ -1,35 +1,29 @@
 name: verso
 
+# Postgres is an existing external server (not a Compose service). Connection details,
+# including POSTGRES_HOST and POSTGRES_PORT, come from .env; see .env.example.
 services:
-  db:
-    image: postgres:17
+  # One-off: applies database migrations, then exits. The app starts only after it succeeds.
+  migrate:
+    image: verso
+    pull_policy: never # the image is built locally by the app service
     env_file: .env
-    ports:
-      # Published on loopback only, for local development (dotnet watch + Vite dev server).
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      # $$ stops Compose from interpolating; the container shell expands the variables.
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+    command: ["migrate"]
+    restart: "no"
 
   app:
     build: .
     image: verso
     env_file: .env
     environment:
-      POSTGRES_HOST: db
       COVERS_PATH: /data/covers
     ports:
       - "8080:8080"
     volumes:
       - covers:/data/covers
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
       interval: 10s
@@ -37,5 +31,4 @@ services:
       retries: 5
 
 volumes:
-  pgdata:
   covers:
