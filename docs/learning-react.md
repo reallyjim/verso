@@ -409,3 +409,38 @@ The tag editor was split into `TagsInput` (takes `value` and `onChange`, knows n
 book form's `TagsField` (a `<Controller>` around it). The session defaults use the same `TagsInput`.
 - Docs: https://react.dev/learn/sharing-state-between-components#controlled-and-uncontrolled-components
 - Example: `client/src/features/books/components/TagsField.tsx`
+
+## Slice (i): export
+
+### A download is a link, not a fetch
+The export is a file the browser should save, with its own progress bar and "Save as". So the page renders
+an ordinary `<a href="/api/export?..." download>` and lets the browser make the request; the server marks
+the response as an attachment and names the file. This is the one API URL the app builds itself: the
+helper is typed from the generated `operations['ExportCopies']` type, so renaming a parameter on the
+server breaks the build rather than the download.
+- Docs: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#download
+- Examples: `client/src/features/export/export-url.ts`, `client/src/features/export/components/ExportForm.tsx`
+
+### Carrying view state to another page in its URL
+The library page's **Export** link is `<Link to={{ pathname: '/export', search }}>`, with the search,
+filters and sort from the library's URL. The export page reads them with the same `readView`, so both pages
+agree on what "the current results" are, and reload or a bookmark keeps them. Like passing a query object to
+another controller action through the query string, rather than keeping it in a session.
+- Docs: https://reactrouter.com/api/components/Link#to
+- Examples: `client/src/routes/LibraryPage.tsx`, `client/src/routes/ExportPage.tsx`
+
+### A radio group as a form field
+shadcn's `RadioGroup` (Radix) is a controlled component: it takes `value` and reports changes through
+`onValueChange`, not `onChange`, so React Hook Form's `<Controller>` connects the two. Each item gets a
+`<label htmlFor>`, and the group sits in a `<fieldset>` with a `<legend>`, so screen readers announce
+"File format, JSON, radio button, 1 of 2". The download link's address is derived during render from the
+values `useWatch` returns.
+- Docs: https://ui.shadcn.com/docs/components/radix/radio-group, https://react-hook-form.com/docs/usecontroller/controller
+- Example: `client/src/features/export/components/ExportForm.tsx`
+
+### Reusing a query for a number
+The export page shows how many books each choice would export by asking the list endpoint for one item per
+page and reading `total`. It is the same `useCopyList` hook as the library page, just with a different
+request, so it gets its own cache entry and the same loading and error handling.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
+- Example: `client/src/routes/ExportPage.tsx`

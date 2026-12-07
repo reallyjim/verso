@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExportCopies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookup/isbn": {
         parameters: {
             query?: never;
@@ -491,6 +507,71 @@ export interface components {
         };
         /** @enum {unknown} */
         EditionSource: "Manual" | "OpenLibrary" | "GoogleBooks";
+        ExportDocument: {
+            /** Format: date-time */
+            exportedAt: string;
+            /** Format: int32 */
+            schemaVersion: number;
+            copies: components["schemas"]["ExportedCopy"][];
+        };
+        ExportedCopy: {
+            /** Format: uuid */
+            id: string;
+            edition: components["schemas"]["ExportedEdition"];
+            condition: null | components["schemas"]["CopyCondition"];
+            location: null | string;
+            isSigned: boolean;
+            signedNotes: null | string;
+            isFirstEdition: boolean;
+            isRareCollectible: boolean;
+            tags: string[];
+            /** Format: date */
+            dateAcquired: null | string;
+            purchasePrice: null | components["schemas"]["MoneyDto"];
+            acquisitionSource: null | string;
+            readingStatus: components["schemas"]["ReadingStatus"];
+            /** Format: int32 */
+            personalRating: null | number;
+            personalNotes: null | string;
+            /** Format: uuid */
+            userCoverImageId: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExportedEdition: {
+            /** Format: uuid */
+            id: string;
+            isbn13: null | string;
+            isbn10: null | string;
+            title: string;
+            subtitle: null | string;
+            editionStatement: null | string;
+            authors: components["schemas"]["ContributorDto"][];
+            hasUnknownAuthor: boolean;
+            publisher: null | string;
+            /** Format: int32 */
+            publicationYear: null | number;
+            /** Format: int32 */
+            pageCount: null | number;
+            language: null | string;
+            description: null | string;
+            format: null | components["schemas"]["BookFormat"];
+            subjects: string[];
+            source: components["schemas"]["EditionSource"];
+            sourceKey: null | string;
+            /** Format: date-time */
+            fetchedAt: null | string;
+            /** Format: uuid */
+            coverImageId: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {unknown} */
+        ExportFileFormat: "Json" | "Csv";
         Facets: {
             authors: components["schemas"]["FacetValue"][];
             tags: components["schemas"]["FacetValue"][];
@@ -1404,6 +1485,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportCopies: {
+        parameters: {
+            query?: {
+                q?: string;
+                author?: string;
+                tag?: string;
+                format?: components["schemas"]["BookFormat"];
+                condition?: components["schemas"]["CopyCondition"];
+                readingStatus?: components["schemas"]["ReadingStatus"];
+                signed?: boolean;
+                firstEdition?: boolean;
+                rare?: boolean;
+                location?: string;
+                yearFrom?: number;
+                yearTo?: number;
+                acquiredFrom?: string;
+                acquiredTo?: string;
+                sort?: components["schemas"]["CopySort"];
+                dir?: components["schemas"]["SortDirection"];
+                fileFormat?: components["schemas"]["ExportFileFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportDocument"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */

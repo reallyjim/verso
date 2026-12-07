@@ -1,4 +1,4 @@
-import { BookOpenIcon, BookPlusIcon, LibraryIcon, ScanBarcodeIcon } from 'lucide-react'
+import { BookOpenIcon, BookPlusIcon, DownloadIcon, LibraryIcon, ScanBarcodeIcon } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { NavUser } from '@/app/shell/NavUser'
 import {
@@ -14,11 +14,12 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 
-// Pages are added here as their slices are built (Bulk add, Export, Admin).
+// Pages are added here as their slices are built (Admin is next).
 const navItems = [
   { title: 'Library', to: '/', icon: LibraryIcon },
   { title: 'Add book', to: '/books/new', icon: BookPlusIcon },
   { title: 'Bulk add', to: '/books/bulk', icon: ScanBarcodeIcon },
+  { title: 'Export', to: '/export', icon: DownloadIcon },
 ]
 
 export function AppSidebar() {

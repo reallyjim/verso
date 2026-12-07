@@ -110,6 +110,9 @@ internal sealed class FakeEditions : IEditionRepository
 
     public Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken) =>
         Task.FromResult(All.Any(e => e.Isbn13 == isbn13 && e.Id != exceptEditionId));
+
+    public Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Edition>>(All.Where(e => ids.Contains(e.Id)).ToList());
 }
 
 internal sealed class FakePeople : IPersonRepository
@@ -141,6 +144,9 @@ internal sealed class FakeCopies : ICopyRepository
     public Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken) => Task.FromResult(All.Count(c => c.EditionId == editionId));
 
     public Task<PagedResult<CopySummary>> ListAsync(CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+
+    public Task<IReadOnlyList<Copy>> ListAllAsync(CopyFilter filter, CopyOrder order, CancellationToken cancellationToken) =>
         throw new NotSupportedException("Not needed by these tests.");
 
     public Task<Facets> GetFacetsAsync(CancellationToken cancellationToken) =>

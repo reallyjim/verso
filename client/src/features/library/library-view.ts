@@ -121,14 +121,19 @@ export function defaultDirection(sort: CopySort): SortDirection {
   return sort === 'Title' || sort === 'Author' ? 'Asc' : 'Desc'
 }
 
-/** The API request for a view: everything but the grid/list choice, which only changes how results look. */
-export function toListQuery(view: LibraryView): CopyListQuery {
+/** The view's filters and sort, as API query parameters: what the list and the export have in common. */
+export function toFilterQuery(view: LibraryView): FilterQuery {
   const { q, author, tag, format, condition, readingStatus, signed, firstEdition, rare, location } = view
-  const { yearFrom, yearTo, acquiredFrom, acquiredTo, sort, dir, page } = view
+  const { yearFrom, yearTo, acquiredFrom, acquiredTo, sort, dir } = view
   return {
     ...{ q, author, tag, format, condition, readingStatus, signed, firstEdition, rare, location },
     ...{ yearFrom, yearTo, acquiredFrom, acquiredTo, sort, dir },
-    page: page ?? 1,
-    pageSize: PAGE_SIZE,
   }
+}
+
+export type FilterQuery = Omit<CopyListQuery, 'page' | 'pageSize'>
+
+/** The API request for a view: everything but the grid/list choice, which only changes how results look. */
+export function toListQuery(view: LibraryView): CopyListQuery {
+  return { ...toFilterQuery(view), page: view.page ?? 1, pageSize: PAGE_SIZE }
 }

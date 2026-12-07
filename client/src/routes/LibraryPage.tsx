@@ -1,4 +1,4 @@
-import { PlusIcon } from 'lucide-react'
+import { DownloadIcon, PlusIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Pager } from '@/components/shared/Pager'
 import { ErrorState } from '@/components/shared/PageStates'
@@ -19,6 +19,7 @@ import {
   isNarrowed,
   PAGE_SIZE,
   toListQuery,
+  writeView,
   type LibraryView,
 } from '@/features/library/library-view'
 
@@ -57,12 +58,26 @@ export function LibraryPage() {
             </p>
           )}
         </div>
-        <Button asChild>
-          <Link to="/books/new">
-            <PlusIcon aria-hidden="true" />
-            Add book
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            {/* Takes the search, filters and sort along, so the export page can offer "only these". */}
+            <Link
+              to={{
+                pathname: '/export',
+                search: writeView({ ...view, page: undefined, view: undefined }).toString(),
+              }}
+            >
+              <DownloadIcon aria-hidden="true" />
+              Export
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/books/new">
+              <PlusIcon aria-hidden="true" />
+              Add book
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

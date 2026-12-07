@@ -22,6 +22,14 @@ internal sealed class EditionRepository(VersoDbContext db) : IEditionRepository
 
     public Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken) =>
         db.Editions.AnyAsync(e => e.Isbn13 == isbn13 && e.Id != exceptEditionId, cancellationToken);
+
+    public async Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? []
+            : await db.Editions.AsNoTracking()
+                .Include(e => e.Contributors).ThenInclude(c => c.Person)
+                .Where(e => ids.Contains(e.Id))
+                .ToListAsync(cancellationToken);
 }
 
 internal sealed class PersonRepository(VersoDbContext db) : IPersonRepository
@@ -71,6 +79,27 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
                 x.Copy.CreatedAt))
             .ToListAsync(cancellationToken);
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);
+    }
+
+    public async Task<IReadOnlyList<Copy>> ListAllAsync(CopyFilter filter, CopyOrder order, CancellationToken cancellationToken)
+    {
+        // Two steps: the search query (a join with editions, ranked and sorted) gives the IDs in order, then
+        // the copies are loaded with their tags. Include cannot follow a join projection, and sorting by
+        // relevance needs the join.
+        var ids = await CopySearchQuery.Sort(CopySearchQuery.Apply(db, filter), filter.Search, order)
+            .Select(x => x.Copy.Id)
+            .ToListAsync(cancellationToken);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var copies = await db.Copies.AsNoTracking()
+            .Include(c => c.Tags)
+            .Where(c => ids.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        // A copy deleted between the two queries is simply left out.
+        return [.. ids.Where(copies.ContainsKey).Select(id => copies[id])];
     }
 
     public async Task<Facets> GetFacetsAsync(CancellationToken cancellationToken)

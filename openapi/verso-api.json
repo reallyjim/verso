@@ -1038,6 +1038,172 @@
         }
       }
     },
+    "/api/export": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "operationId": "ExportCopies",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/BookFormat"
+            }
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CopyCondition"
+            }
+          },
+          {
+            "name": "readingStatus",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReadingStatus"
+            }
+          },
+          {
+            "name": "signed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "firstEdition",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "rare",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "yearFrom",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "yearTo",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "acquiredFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "acquiredTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CopySort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection"
+            }
+          },
+          {
+            "name": "fileFormat",
+            "in": "query",
+            "schema": {
+              "default": "Json",
+              "$ref": "#/components/schemas/ExportFileFormat"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDocument"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lookup/isbn": {
       "post": {
         "tags": [
@@ -2230,6 +2396,306 @@
           "GoogleBooks"
         ]
       },
+      "ExportDocument": {
+        "required": [
+          "exportedAt",
+          "schemaVersion",
+          "copies"
+        ],
+        "type": "object",
+        "properties": {
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedCopy"
+            }
+          }
+        }
+      },
+      "ExportedCopy": {
+        "required": [
+          "id",
+          "edition",
+          "condition",
+          "location",
+          "isSigned",
+          "signedNotes",
+          "isFirstEdition",
+          "isRareCollectible",
+          "tags",
+          "dateAcquired",
+          "purchasePrice",
+          "acquisitionSource",
+          "readingStatus",
+          "personalRating",
+          "personalNotes",
+          "userCoverImageId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "edition": {
+            "$ref": "#/components/schemas/ExportedEdition"
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CopyCondition"
+              }
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSigned": {
+            "type": "boolean"
+          },
+          "signedNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isFirstEdition": {
+            "type": "boolean"
+          },
+          "isRareCollectible": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dateAcquired": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "purchasePrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MoneyDto"
+              }
+            ]
+          },
+          "acquisitionSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "readingStatus": {
+            "$ref": "#/components/schemas/ReadingStatus"
+          },
+          "personalRating": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "personalNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userCoverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExportedEdition": {
+        "required": [
+          "id",
+          "isbn13",
+          "isbn10",
+          "title",
+          "subtitle",
+          "editionStatement",
+          "authors",
+          "hasUnknownAuthor",
+          "publisher",
+          "publicationYear",
+          "pageCount",
+          "language",
+          "description",
+          "format",
+          "subjects",
+          "source",
+          "sourceKey",
+          "fetchedAt",
+          "coverImageId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isbn13": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isbn10": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "editionStatement": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContributorDto"
+            }
+          },
+          "hasUnknownAuthor": {
+            "type": "boolean"
+          },
+          "publisher": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publicationYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "pageCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BookFormat"
+              }
+            ]
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/EditionSource"
+          },
+          "sourceKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fetchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExportFileFormat": {
+        "enum": [
+          "Json",
+          "Csv"
+        ]
+      },
       "Facets": {
         "required": [
           "authors",
@@ -2699,6 +3165,9 @@
     },
     {
       "name": "Tags"
+    },
+    {
+      "name": "Export"
     },
     {
       "name": "Lookup"

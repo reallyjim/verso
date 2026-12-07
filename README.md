@@ -3,12 +3,13 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (g) complete: skeletons, configuration, health check, the SPA served by the API,
+**Status:** slices (a) to (i) complete: skeletons, configuration, health check, the SPA served by the API,
 the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
 books (the library page, book detail, and adding, editing and deleting books by hand), adding a book by
 ISBN lookup (Open Library, with Google Books as an optional fallback), covers (downloaded from the
 provider, or your own photo of a copy), search, filters and sort on the library page, with the view
-kept in the URL, and bulk add with a handheld barcode scanner. Export comes next.
+kept in the URL, bulk add with a handheld barcode scanner, and export to JSON or CSV. Admin screens and
+hardening come next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -68,6 +69,23 @@ spines better than a basic laser one.
    (set it to match, e.g. *US keyboard*, from the manual).
 5. On **Bulk add**, the cursor is already in the scan field; scan away. Scanning the same book again after a
    second adds a second copy; a double read within a second is ignored.
+
+## Export
+**Export** (in the sidebar, or on the library page to keep the current search and filters) downloads your
+library as a file named like `verso-export-2026-12-07.json`. From the library page you can choose
+**Only the current results**, which exports exactly the books listed there, in the same order.
+
+- **JSON** is the complete export: one document with `exportedAt`, `schemaVersion` (currently 1) and a
+  `copies` array; each copy embeds its edition with authors and roles, subjects and where the data came
+  from, and its tags. Use it for backups and other programs.
+- **CSV** has one row per copy and opens in Excel, Numbers or LibreOffice: UTF-8 with a byte order mark,
+  commas, and CRLF line ends. Authors, tags and subjects are joined with `; `; a contributor other than an
+  author is shown as `Name (Illustrator)`. Dates are `yyyy-MM-dd`, times ISO 8601 in UTC, and yes/no fields
+  `true`/`false`. Text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@` or a tab)
+  is written with a leading `'`, so opening an export never runs one; the JSON keeps the text unchanged.
+
+The API is `GET /api/export?fileFormat=Json|Csv` plus the library list's filter and sort parameters. Cover
+images are not included (they are referenced by ID); back them up with the `covers` volume.
 
 ## Accounts and sign-in
 - **First run:** when the database has no users, startup creates an Admin from `ADMIN_EMAIL` and
@@ -172,8 +190,8 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in, book, search, lookup and bulk-add tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+The sign-in, book, search, lookup, bulk-add and export tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`,
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

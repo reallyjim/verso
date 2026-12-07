@@ -16,6 +16,9 @@ public interface IEditionRepository
     Task<Edition?> FindByIsbnAsync(string isbn13, CancellationToken cancellationToken);
 
     Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken);
+
+    /// <summary>Loads these editions with their contributors and people, read-only. Unknown IDs are skipped.</summary>
+    Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }
 
 public interface IPersonRepository
@@ -43,6 +46,9 @@ public interface ICopyRepository
 
     /// <summary>The copies matching the filter, in the given order, one page at a time.</summary>
     Task<PagedResult<CopySummary>> ListAsync(CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken);
+
+    /// <summary>Every copy matching the filter, in the given order, with its tag links, read-only (for export).</summary>
+    Task<IReadOnlyList<Copy>> ListAllAsync(CopyFilter filter, CopyOrder order, CancellationToken cancellationToken);
 
     /// <summary>Authors, tags, locations and formats in use, with how many copies have each.</summary>
     Task<Facets> GetFacetsAsync(CancellationToken cancellationToken);
