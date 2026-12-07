@@ -1,28 +1,45 @@
 import { PlusIcon } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { Pager } from '@/components/shared/Pager'
 import { ErrorState } from '@/components/shared/PageStates'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyCard } from '@/features/books/components/CopyCard'
-import { PAGE_SIZE, useCopyList } from '@/features/books/hooks/useCopies'
+import { useCopyList } from '@/features/books/hooks/useCopies'
+import { ActiveFilters } from '@/features/library/components/ActiveFilters'
+import { CopyTable } from '@/features/library/components/CopyTable'
+import { FiltersSheet } from '@/features/library/components/FiltersSheet'
+import { SearchBox } from '@/features/library/components/SearchBox'
+import { SortSelect } from '@/features/library/components/SortSelect'
+import { ViewToggle } from '@/features/library/components/ViewToggle'
+import { useLibraryView } from '@/features/library/hooks/useLibraryView'
+import {
+  effectiveSort,
+  filterNames,
+  isNarrowed,
+  PAGE_SIZE,
+  toListQuery,
+  type LibraryView,
+} from '@/features/library/library-view'
 
-/** "?page=3" as a number; anything missing or invalid means page 1. */
-function pageFrom(searchParams: URLSearchParams): number {
-  const page = Number(searchParams.get('page'))
-  return Number.isInteger(page) && page > 1 ? page : 1
-}
+/** Clears the search and every filter, keeping sort and grid/list. */
+const cleared: Partial<LibraryView> = Object.fromEntries(
+  ['q', ...filterNames].map((name) => [name, undefined]),
+)
 
 /**
- * The library page (route "/"): the user's books as a grid of cards, newest first, a page at a time.
- * View state (the page) lives in the URL and is read here with useSearchParams; the query key is derived
- * from it, so changing the URL is all it takes to show another page. Search, filters, sort and the list
- * view arrive in slice (g).
+ * The library page (route "/"): search, filters, sort, grid or list, and pages (docs/SPEC.md 9).
+ *
+ * All of that is view state in the URL. `useLibraryView` reads it; every control calls `update`, which
+ * changes the URL; the list query's key is derived from the URL, so TanStack Query fetches the matching
+ * results. Nothing is copied into component state, so the URL and the screen cannot disagree, and reload,
+ * bookmarks and the back button all just work.
  */
 export function LibraryPage() {
-  const [searchParams] = useSearchParams()
-  const page = pageFrom(searchParams)
-  const { data, isPending, isError, error, refetch, isPlaceholderData } = useCopyList({ page })
+  const { view, update } = useLibraryView()
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useCopyList(toListQuery(view))
+  const page = view.page ?? 1
+  const narrowed = isNarrowed(view)
 
   return (
     <section aria-labelledby="library-heading" className="flex flex-col gap-4">
@@ -31,9 +48,12 @@ export function LibraryPage() {
           <h1 id="library-heading" className="font-heading text-2xl font-semibold">
             Library
           </h1>
-          {data && data.total > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {data.total} {data.total === 1 ? 'book' : 'books'}
+          {data && (data.total > 0 || narrowed) && (
+            // aria-live: screen readers announce the new count after a search or filter change.
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {narrowed
+                ? `${String(data.total)} ${data.total === 1 ? 'match' : 'matches'}`
+                : bookCount(data.total)}
             </p>
           )}
         </div>
@@ -45,38 +65,78 @@ export function LibraryPage() {
         </Button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox
+          query={view.q ?? ''}
+          // Refining a search replaces the history entry; starting or clearing one adds an entry, so the
+          // back button returns to the unsearched list.
+          onSearch={(q) => update({ q: q || undefined }, { replace: Boolean(q && view.q) })}
+        />
+        <FiltersSheet view={view} onApply={update} />
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <SortSelect
+            value={effectiveSort(view)}
+            searching={Boolean(view.q)}
+            onChange={(order) => {
+              // The default order is left out of the URL, so "/?q=dune" stays short.
+              const defaultOrder = effectiveSort({ q: view.q })
+              const isDefault = order.sort === defaultOrder.sort && order.dir === defaultOrder.dir
+              update(isDefault ? { sort: undefined, dir: undefined } : order)
+            }}
+          />
+          <ViewToggle
+            value={view.view ?? 'grid'}
+            onChange={(presentation) => update({ view: presentation, page: view.page })}
+          />
+        </div>
+      </div>
+
+      <ActiveFilters view={view} onChange={update} />
+
       {isPending ? (
         <LibrarySkeleton />
       ) : isError ? (
         <ErrorState message={error.message} onRetry={() => void refetch()} />
       ) : data.total === 0 ? (
-        <EmptyLibrary />
+        narrowed ? (
+          <NoMatches onClear={() => update(cleared)} />
+        ) : (
+          <EmptyLibrary />
+        )
       ) : data.items.length === 0 ? (
         <p className="text-muted-foreground">
           There is nothing on this page.{' '}
-          <Link to="." className="underline underline-offset-4">
+          <Button variant="link" className="h-auto p-0" onClick={() => update({})}>
             Go to the first page
-          </Link>
+          </Button>
           .
         </p>
       ) : (
         <>
-          <ul
-            aria-label="Books"
-            aria-busy={isPlaceholderData}
-            className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-          >
-            {data.items.map((copy) => (
-              <li key={copy.id}>
-                <CopyCard copy={copy} />
-              </li>
-            ))}
-          </ul>
+          {view.view === 'list' ? (
+            <CopyTable copies={data.items} busy={isPlaceholderData} />
+          ) : (
+            <ul
+              aria-label="Books"
+              aria-busy={isPlaceholderData}
+              className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+            >
+              {data.items.map((copy) => (
+                <li key={copy.id}>
+                  <CopyCard copy={copy} />
+                </li>
+              ))}
+            </ul>
+          )}
           <Pager page={page} totalPages={Math.ceil(data.total / PAGE_SIZE)} />
         </>
       )}
     </section>
   )
+}
+
+function bookCount(total: number) {
+  return `${String(total)} ${total === 1 ? 'book' : 'books'}`
 }
 
 function LibrarySkeleton() {
@@ -90,6 +150,20 @@ function LibrarySkeleton() {
           <Skeleton className="h-3 w-1/2" />
         </div>
       ))}
+    </div>
+  )
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
+      <h2 className="font-heading text-lg font-semibold">No matching books</h2>
+      <p className="max-w-sm text-muted-foreground">
+        Try other words, check the spelling, or remove a filter.
+      </p>
+      <Button variant="outline" onClick={onClear}>
+        Clear search and filters
+      </Button>
     </div>
   )
 }

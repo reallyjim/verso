@@ -41,7 +41,11 @@ public interface ICopyRepository
 
     Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken);
 
-    Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken);
+    /// <summary>The copies matching the filter, in the given order, one page at a time.</summary>
+    Task<PagedResult<CopySummary>> ListAsync(CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken);
+
+    /// <summary>Authors, tags, locations and formats in use, with how many copies have each.</summary>
+    Task<Facets> GetFacetsAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Tags of the current library only.</summary>

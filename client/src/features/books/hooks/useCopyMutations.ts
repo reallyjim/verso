@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { copyKeys, tagKeys } from '@/features/books/hooks/book-keys'
+import { copyKeys, facetKeys, tagKeys } from '@/features/books/hooks/book-keys'
 import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
 
 type CreateCopyCommand = components['schemas']['CreateCopyCommand']
@@ -10,7 +10,7 @@ type UpdateCopyCommand = components['schemas']['UpdateCopyCommand']
 /**
  * After a change, mark the affected cached data as stale instead of editing the cache by hand
  * (docs/SPEC.md 12.3). TanStack Query refetches whatever is on screen; everything else is refetched
- * the next time it is shown. Tags are included because saving a copy can create new ones, and ISBN
+ * the next time it is shown. Tags and the filter choices (facets) are included because saving a copy can create new ones, and ISBN
  * lookups because they show how many copies you own and the edition's details.
  */
 function useInvalidateBooks() {
@@ -19,6 +19,7 @@ function useInvalidateBooks() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: copyKeys.all }),
       queryClient.invalidateQueries({ queryKey: tagKeys.all }),
+      queryClient.invalidateQueries({ queryKey: facetKeys.all }),
       queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
     ])
 }
@@ -50,6 +51,7 @@ export function useDeleteCopy(id: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: copyKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: tagKeys.all }),
+        queryClient.invalidateQueries({ queryKey: facetKeys.all }),
         queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
       ])
     },

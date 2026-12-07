@@ -51,3 +51,16 @@ export const sourceLabels: Record<EditionSource, string> = {
 export function optionsOf<T extends string>(labels: Record<T, string>): { value: T; label: string }[] {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
 }
+
+export type CopySort = NonNullable<Schemas['CopySort']>
+export type SortDirection = NonNullable<Schemas['SortDirection']>
+
+export const sortLabels: Record<CopySort, string> = {
+  Relevance: 'Best match',
+  Title: 'Title',
+  Author: 'Author',
+  PublicationYear: 'Publication year',
+  DateAdded: 'Date added',
+  DateAcquired: 'Date acquired',
+  PageCount: 'Page count',
+}

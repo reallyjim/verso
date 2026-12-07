@@ -47,6 +47,18 @@ public sealed class PostgresDatabase : IAsyncLifetime
         return WithDatabase(name, pooling: true);
     }
 
+    /// <summary>
+    /// Drops a database made by <see cref="CreateDatabaseAsync"/>. Each test's app keeps a pool of idle
+    /// connections to its own database; without this they add up across tests until Postgres refuses new
+    /// clients ("53300: too many clients"). FORCE closes any connection still open.
+    /// </summary>
+    public async Task DropDatabaseAsync(string connectionString)
+    {
+        NpgsqlConnection.ClearPool(new NpgsqlConnection(connectionString));
+        var name = new NpgsqlConnectionStringBuilder(connectionString).Database;
+        await ExecuteAsync($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+    }
+
     private string WithDatabase(string name, bool pooling) =>
         new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name, Pooling = pooling }.ConnectionString;
 

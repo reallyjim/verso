@@ -1,5 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter } from 'react-router'
+// The DOM build of RouterProvider: it can render a navigation synchronously when asked (flushSync).
+import { RouterProvider } from 'react-router/dom'
 import { createQueryClient } from '@/app/query-client'
 import { createRoutes } from '@/app/routes'
 import { connectSessionExpiry } from '@/app/session'

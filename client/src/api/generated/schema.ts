@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tags": {
         parameters: {
             query?: never;
@@ -350,6 +366,8 @@ export interface components {
             personalRating?: null | number;
             personalNotes?: null | string;
         };
+        /** @enum {unknown} */
+        CopySort: "Relevance" | "Title" | "Author" | "PublicationYear" | "DateAdded" | "DateAcquired" | "PageCount" | null;
         CopySummary: {
             /** Format: uuid */
             id: string;
@@ -429,6 +447,22 @@ export interface components {
         };
         /** @enum {unknown} */
         EditionSource: "Manual" | "OpenLibrary" | "GoogleBooks";
+        Facets: {
+            authors: components["schemas"]["FacetValue"][];
+            tags: components["schemas"]["FacetValue"][];
+            locations: components["schemas"]["FacetValue"][];
+            formats: components["schemas"]["FormatFacet"][];
+        };
+        FacetValue: {
+            value: string;
+            /** Format: int32 */
+            count: number;
+        };
+        FormatFacet: {
+            value: components["schemas"]["BookFormat"];
+            /** Format: int32 */
+            count: number;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -516,6 +550,8 @@ export interface components {
         };
         /** @enum {unknown} */
         ReadingStatus: "Unread" | "Reading" | "Read" | "DidNotFinish";
+        /** @enum {unknown} */
+        SortDirection: "Asc" | "Desc" | null;
         /** Format: binary */
         Stream: string;
         UpdateCopyCommand: {
@@ -812,6 +848,22 @@ export interface operations {
     ListCopies: {
         parameters: {
             query?: {
+                q?: string;
+                author?: string;
+                tag?: string;
+                format?: components["schemas"]["BookFormat"];
+                condition?: components["schemas"]["CopyCondition"];
+                readingStatus?: components["schemas"]["ReadingStatus"];
+                signed?: boolean;
+                firstEdition?: boolean;
+                rare?: boolean;
+                location?: string;
+                yearFrom?: number;
+                yearTo?: number;
+                acquiredFrom?: string;
+                acquiredTo?: string;
+                sort?: components["schemas"]["CopySort"];
+                dir?: components["schemas"]["SortDirection"];
                 page?: number;
                 pageSize?: number;
             };
@@ -1212,6 +1264,35 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFacets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facets"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -5,7 +5,7 @@ using Verso.Application.Common;
 namespace Verso.Api.Endpoints;
 
 /// <summary>
-/// /api/copies, /api/editions and /api/tags (docs/SPEC.md 11.2). Each handler binds the request, calls one use
+/// /api/copies, /api/editions, /api/facets and /api/tags (docs/SPEC.md 11.2). Each handler binds the request, calls one use
 /// case and returns its DTO; rules live in the domain and use cases. Errors become problem details in
 /// <see cref="ApiExceptionHandler"/>.
 /// </summary>
@@ -35,6 +35,12 @@ public static class BookEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 
+    public static void MapFacets(RouteGroupBuilder group)
+    {
+        group.WithTags("Facets").ProducesProblem(StatusCodes.Status401Unauthorized);
+        group.MapGet("/", GetFacets).WithName("GetFacets");
+    }
+
     public static void MapTags(RouteGroupBuilder group)
     {
         group.WithTags("Tags").ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -42,8 +48,9 @@ public static class BookEndpoints
     }
 
     private static async Task<Ok<PagedResult<CopySummary>>> ListCopies(
-        ListCopies listCopies, CancellationToken cancellationToken, int? page = null, int? pageSize = null) =>
-        TypedResults.Ok(await listCopies.HandleAsync(new Paging(page, pageSize), cancellationToken));
+        [AsParameters] CopyListParameters parameters, ListCopies listCopies, CancellationToken cancellationToken,
+        int? page = null, int? pageSize = null) =>
+        TypedResults.Ok(await listCopies.HandleAsync(parameters.ToQuery(), new Paging(page, pageSize), cancellationToken));
 
     private static async Task<Ok<CopyDto>> GetCopy(Guid id, GetCopy getCopy, CancellationToken cancellationToken) =>
         TypedResults.Ok(await getCopy.HandleAsync(id, cancellationToken));
@@ -78,6 +85,9 @@ public static class BookEndpoints
     private static async Task<Ok<EditionDto>> UpdateEdition(
         Guid id, UpdateEditionCommand command, UpdateEdition updateEdition, CancellationToken cancellationToken) =>
         TypedResults.Ok(await updateEdition.HandleAsync(id, command, cancellationToken));
+
+    private static async Task<Ok<Facets>> GetFacets(GetFacets getFacets, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await getFacets.HandleAsync(cancellationToken));
 
     private static async Task<Ok<IReadOnlyList<string>>> ListTags(ListTags listTags, CancellationToken cancellationToken) =>
         TypedResults.Ok(await listTags.HandleAsync(cancellationToken));

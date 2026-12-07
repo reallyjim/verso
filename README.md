@@ -3,11 +3,12 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (f) complete: skeletons, configuration, health check, the SPA served by the API,
+**Status:** slices (a) to (g) complete: skeletons, configuration, health check, the SPA served by the API,
 the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
 books (the library page, book detail, and adding, editing and deleting books by hand), adding a book by
-ISBN lookup (Open Library, with Google Books as an optional fallback), and covers (downloaded from the
-provider, or your own photo of a copy). Search and filters, bulk add and export come next.
+ISBN lookup (Open Library, with Google Books as an optional fallback), covers (downloaded from the
+provider, or your own photo of a copy), and search, filters and sort on the library page, with the view
+kept in the URL. Bulk add and export come next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -143,8 +144,8 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in, book and lookup tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`, `e2e/lookup.spec.ts`)
-change the admin's password and create accounts and books, so they are skipped unless you point them at a
+The sign-in, book, search and lookup tests (`e2e/auth.spec.ts`, `e2e/books.spec.ts`, `e2e/search.spec.ts`,
+`e2e/lookup.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

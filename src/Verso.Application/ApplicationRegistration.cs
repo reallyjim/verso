@@ -27,6 +27,7 @@ public static class ApplicationRegistration
         services.AddScoped<UpdateCopy>();
         services.AddScoped<DeleteCopy>();
         services.AddScoped<ListTags>();
+        services.AddScoped<GetFacets>();
         services.AddScoped<GetEdition>();
         services.AddScoped<CreateEdition>();
         services.AddScoped<UpdateEdition>();

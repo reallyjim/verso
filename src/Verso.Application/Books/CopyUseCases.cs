@@ -25,13 +25,6 @@ public sealed class GetCopy(ICopyRepository copies, IEditionRepository editions,
     }
 }
 
-/// <summary>The library page: the current library's copies, newest first. Search, filters and sort arrive in slice (g).</summary>
-public sealed class ListCopies(ICopyRepository copies)
-{
-    public Task<PagedResult<CopySummary>> HandleAsync(Paging paging, CancellationToken cancellationToken) =>
-        copies.ListAsync(paging, cancellationToken);
-}
-
 public sealed class CreateCopy(
     ICopyRepository copies, IEditionRepository editions, ITagRepository tags, EditionWriter editionWriter,
     TagResolver tagResolver, ICurrentLibrary currentLibrary, IUnitOfWork unitOfWork, TimeProvider time)

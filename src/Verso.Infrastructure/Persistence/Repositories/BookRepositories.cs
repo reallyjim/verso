@@ -57,12 +57,12 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
     public Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken) =>
         db.Copies.CountAsync(c => c.EditionId == editionId, cancellationToken);
 
-    public async Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken)
+    public async Task<PagedResult<CopySummary>> ListAsync(
+        CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken)
     {
-        var total = await db.Copies.CountAsync(cancellationToken);
-        var items = await db.Copies
-            .Join(db.Editions, c => c.EditionId, e => e.Id, (c, e) => new { Copy = c, Edition = e })
-            .OrderByDescending(x => x.Copy.CreatedAt).ThenByDescending(x => x.Copy.Id)
+        var rows = CopySearchQuery.Apply(db, filter);
+        var total = await rows.CountAsync(cancellationToken);
+        var items = await CopySearchQuery.Sort(rows, filter.Search, order)
             .Skip(paging.Skip).Take(paging.PageSize)
             .Select(x => new CopySummary(
                 x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
@@ -71,6 +71,40 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
                 x.Copy.CreatedAt))
             .ToListAsync(cancellationToken);
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);
+    }
+
+    public async Task<Facets> GetFacetsAsync(CancellationToken cancellationToken)
+    {
+        var owned = db.Copies.Join(db.Editions, c => c.EditionId, e => e.Id, (c, e) => new { CopyId = c.Id, Edition = e });
+
+        // A person can appear twice on one edition (author and illustrator), so copies are counted once each.
+        var authors = await owned
+            .SelectMany(x => x.Edition.Contributors.Select(c => new { x.CopyId, c.Person.NormalizedName, c.Person.Name, c.Person.SortName }))
+            .GroupBy(x => x.NormalizedName)
+            .Select(g => new { Name = g.Min(x => x.Name)!, SortName = g.Min(x => x.SortName)!, Count = g.Select(x => x.CopyId).Distinct().Count() })
+            .ToListAsync(cancellationToken);
+        var tags = await db.CopyTags
+            .Join(db.Tags, ct => ct.TagId, t => t.Id, (ct, t) => t)
+            .GroupBy(t => new { t.Id, t.Name })
+            .Select(g => new FacetValue(g.Key.Name, g.Count()))
+            .ToListAsync(cancellationToken);
+        // Locations are typed freely, so "Study" and "study" are one place; the filter ignores case too.
+        var locations = await db.Copies
+            .Where(c => c.Location != null)
+            .GroupBy(c => c.Location!.ToLower())
+            .Select(g => new FacetValue(g.Min(c => c.Location)!, g.Count()))
+            .ToListAsync(cancellationToken);
+        var formats = await owned
+            .Where(x => x.Edition.Format != null)
+            .GroupBy(x => x.Edition.Format!.Value)
+            .Select(g => new FormatFacet(g.Key, g.Count()))
+            .ToListAsync(cancellationToken);
+
+        return new Facets(
+            authors.OrderBy(a => a.SortName, StringComparer.CurrentCultureIgnoreCase).Select(a => new FacetValue(a.Name, a.Count)).ToList(),
+            tags.OrderBy(t => t.Value, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            locations.OrderBy(l => l.Value, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            formats.OrderBy(f => f.Value).ToList());
     }
 }
 

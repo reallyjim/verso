@@ -136,7 +136,10 @@ internal sealed class FakeCopies : ICopyRepository
 
     public Task<int> CountOfEditionAsync(Guid editionId, CancellationToken cancellationToken) => Task.FromResult(All.Count(c => c.EditionId == editionId));
 
-    public Task<PagedResult<CopySummary>> ListAsync(Paging paging, CancellationToken cancellationToken) =>
+    public Task<PagedResult<CopySummary>> ListAsync(CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
+
+    public Task<Facets> GetFacetsAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException("Not needed by these tests.");
 }
 

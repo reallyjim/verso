@@ -1,24 +1,22 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { copyKeys, tagKeys, type CopyListParams } from '@/features/books/hooks/book-keys'
+import { copyKeys, facetKeys, tagKeys } from '@/features/books/hooks/book-keys'
+import type { CopyListQuery } from '@/features/library/library-view'
 
 export type Copy = components['schemas']['CopyDto']
 export type CopySummary = components['schemas']['CopySummary']
 
-export const PAGE_SIZE = 24
-
 /**
- * One page of the library. The page number comes from the URL (the caller reads it with useSearchParams),
- * and is part of the query key, so each page is cached separately and the back button is instant.
- * `placeholderData: keepPreviousData` keeps showing the current page while the next one loads, instead of
- * flashing a loading state.
+ * One page of the library for a search, filters and sort. The caller derives `query` from the URL
+ * (useLibraryView), and the whole query is the cache key, so every view is cached separately and the
+ * back button is instant. `placeholderData: keepPreviousData` keeps showing the current results while the
+ * next ones load, instead of flashing a loading state on every keystroke or page change.
  */
-export function useCopyList(params: CopyListParams) {
+export function useCopyList(query: CopyListQuery) {
   return useQuery({
-    queryKey: copyKeys.list(params),
-    queryFn: () =>
-      unwrap(api.GET('/api/copies', { params: { query: { page: params.page, pageSize: PAGE_SIZE } } })),
+    queryKey: copyKeys.list(query),
+    queryFn: () => unwrap(api.GET('/api/copies', { params: { query } })),
     placeholderData: keepPreviousData,
   })
 }
@@ -34,4 +32,11 @@ export function useCopy(id: string) {
 /** The library's tag names, suggested by the tag editor. */
 export function useTags() {
   return useQuery({ queryKey: tagKeys.all, queryFn: () => unwrap(api.GET('/api/tags')) })
+}
+
+export type Facets = components['schemas']['Facets']
+
+/** Authors, tags, locations and formats in the library, for the filter controls. */
+export function useFacets() {
+  return useQuery({ queryKey: facetKeys.all, queryFn: () => unwrap(api.GET('/api/facets')) })
 }

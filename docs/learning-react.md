@@ -301,3 +301,51 @@ callbacks for one call only, here to show a toast; the hook's own `onSuccess` st
 - Docs: https://openapi-ts.dev/openapi-fetch/api#bodyserializer,
   https://tanstack.com/query/latest/docs/framework/react/guides/mutations#mutation-side-effects
 - Example: `client/src/features/books/hooks/useCoverMutations.ts`
+
+## Slice (g): search, filters and sort
+
+### The URL as the page's state, parsed with Zod
+Search, filters, sort, page and grid/list all live in the query string. `readView` parses it with a Zod
+schema, much like model binding with validation: each field has a type, and `.catch(undefined)` turns a
+bad value (`?format=Scroll`) into "not set" instead of an error. `writeView` turns the view back into a
+query string, leaving out defaults. There is no `useState` for any of it, so the screen and the URL cannot
+disagree, and reload, bookmarks and Back work without extra code.
+- Docs: https://reactrouter.com/api/hooks/useSearchParams, https://zod.dev/api#catch
+- Example: `client/src/features/library/library-view.ts`
+
+### A custom hook around the URL: `useLibraryView`
+The hook returns the parsed `view` and an `update(changes)` function that navigates to a new URL. It passes
+a *function* to `setSearchParams` (`current => next`), which reads the URL as it is when the update runs,
+not as it was when the component rendered: the same reason you would re-read a value inside a lock rather
+than trust a copy taken earlier.
+- Docs: https://react.dev/learn/reusing-logic-with-custom-hooks
+- Example: `client/src/features/library/hooks/useLibraryView.ts`
+
+### A query key built from the request
+`useCopyList(toListQuery(view))` puts the whole request (search, filters, sort, page) in the query key.
+Each combination is cached on its own, like a dictionary keyed by the request; a filter change is just a
+new key, so TanStack Query fetches it, and Back shows the previous key's cached results at once.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/query-keys
+- Example: `client/src/features/books/hooks/useCopies.ts`
+
+### Debouncing input with a timer and a ref
+The search box is a controlled input (its text is React state, so typing shows at once), but the URL only
+changes after typing pauses for 300 ms. Each keystroke restarts a browser timer whose ID is kept in a ref,
+since changing it should not re-render. The only effect is a cleanup that cancels a pending timer when the
+page closes: effects are for synchronizing with things outside React, and a timer is one.
+- Docs: https://react.dev/learn/referencing-values-with-refs, https://react.dev/learn/synchronizing-with-effects
+- Example: `client/src/features/library/components/SearchBox.tsx`
+
+### Adjusting state when a prop changes, during render
+When Back changes the URL's search, the box must show it. Instead of an effect, `SearchBox` remembers the
+last query it saw and, when the prop differs, sets its state *during render*. React then re-renders
+straight away, before painting, so the stale text never shows.
+- Docs: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+- Example: `client/src/features/library/components/SearchBox.tsx`
+
+### A form that starts from the URL each time it opens
+The filters panel is a Radix Sheet (a dialog). Its content is only mounted while it is open, so the
+React Hook Form inside starts from the URL's filters every time, without any code to reset it. Applying
+the form writes the filters into the URL and closes the panel; whether it is open is ephemeral `useState`.
+- Docs: https://www.radix-ui.com/primitives/docs/components/dialog, https://react-hook-form.com/docs/useform
+- Example: `client/src/features/library/components/FiltersSheet.tsx`

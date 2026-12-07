@@ -43,6 +43,11 @@ public abstract class ApiTestBase(PostgresDatabase database) : IAsyncLifetime
         {
             await _factory.DisposeAsync();
         }
+
+        if (ConnectionString != "")
+        {
+            await Database.DropDatabaseAsync(ConnectionString);
+        }
     }
 
     /// <summary>A new browser-like client holding the anti-forgery cookie, not signed in.</summary>
