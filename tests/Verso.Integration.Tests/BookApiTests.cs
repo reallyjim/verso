@@ -185,6 +185,30 @@ public class BookApiTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task A_stale_version_is_refused_even_when_the_save_would_change_nothing()
+    {
+        // A whole second, so the time stored in Postgres (microseconds) equals the clock exactly and a repeated
+        // save really changes no value. That case once slipped through (EF Core sent no UPDATE to check).
+        Time.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerSecond - Time.GetUtcNow().Ticks % TimeSpan.TicksPerSecond));
+        var client = await AdminClientAsync();
+        var created = await CreateAsync(client, NewBook());
+        var id = created.GetProperty("id").GetString();
+        var same = new { version = created.GetProperty("version").GetUInt32(), copy = new { tags = Array.Empty<string>(), location = "Study" } };
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/copies/{id}", same)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/copies/{id}", same)).StatusCode);
+
+        var edition = created.GetProperty("edition");
+        var sameEdition = new
+        {
+            version = edition.GetProperty("version").GetUInt32(),
+            edition = new { title = "The Hobbit", authors = new[] { new { name = "J. R. R. Tolkien" } }, publisher = "Allen & Unwin", publicationYear = 1937, format = "Hardcover" },
+        };
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/editions/{edition.GetProperty("id").GetString()}", sameEdition)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/editions/{edition.GetProperty("id").GetString()}", sameEdition)).StatusCode);
+    }
+
+    [Fact]
     public async Task Correcting_an_existing_edition_while_adding_a_copy_needs_its_current_version()
     {
         var client = await AdminClientAsync();

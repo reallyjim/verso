@@ -32,6 +32,11 @@ public sealed class VersoSettingsValidator : IValidateOptions<VersoSettings>
             failures.Add($"{VersoSettings.OpenLibraryBaseUrlKey} must be an absolute http(s) URL when set.");
         }
 
+        if (options.OpenLibraryCoversBaseUrl is { } covers && !IsHttpUrl(covers))
+        {
+            failures.Add($"{VersoSettings.OpenLibraryCoversBaseUrlKey} must be an absolute http(s) URL when set.");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures.Select(f => $"Configuration error: {f}"));

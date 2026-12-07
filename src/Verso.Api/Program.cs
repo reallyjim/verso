@@ -59,8 +59,10 @@ builder.Services.AddVersoBookProviders(provider =>
     return new BookProviderOptions(
         settings.OpenLibraryUserAgent,
         settings.GoogleBooksApiKey,
-        settings.OpenLibraryBaseUrl is { } url ? new Uri(url) : null);
+        settings.OpenLibraryBaseUrl is { } url ? new Uri(url) : null,
+        OpenLibraryCoversBaseUrl: settings.OpenLibraryCoversBaseUrl is { } coversUrl ? new Uri(coversUrl) : null);
 });
+builder.Services.AddVersoCovers(provider => Settings(provider).CoversPath);
 
 // Enums travel as strings ("Admin", not 1), in JSON and in the OpenAPI document (docs/SPEC.md 11.1).
 builder.Services.ConfigureHttpJsonOptions(options =>

@@ -27,7 +27,8 @@ public sealed record EditionDto(
     string? Language,
     string? Description,
     BookFormat? Format,
-    EditionSource Source);
+    EditionSource Source,
+    Guid? CoverImageId);
 
 /// <summary>A copy with its edition, for the detail and edit screens.</summary>
 public sealed record CopyDto(
@@ -47,10 +48,11 @@ public sealed record CopyDto(
     ReadingStatus ReadingStatus,
     int? PersonalRating,
     string? PersonalNotes,
+    Guid? UserCoverImageId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-/// <summary>One card on the library page.</summary>
+/// <summary>One card on the library page. <see cref="CoverImageId"/> is the user's photo if any, else the edition's cover.</summary>
 public sealed record CopySummary(
     Guid Id,
     Guid EditionId,
@@ -63,6 +65,7 @@ public sealed record CopySummary(
     bool IsFirstEdition,
     bool IsRareCollectible,
     ReadingStatus ReadingStatus,
+    Guid? CoverImageId,
     DateTimeOffset CreatedAt);
 
 public sealed record ContributorInput(string Name, ContributorRole Role = ContributorRole.Author);

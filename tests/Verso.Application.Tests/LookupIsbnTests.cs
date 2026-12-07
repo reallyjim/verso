@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Verso.Application.Books;
+using Verso.Application.Covers;
 using Verso.Application.Lookup;
 using Verso.Domain.Catalog;
 using Verso.Domain.Common;
@@ -17,6 +18,8 @@ public sealed class LookupIsbnTests
     private readonly FakeCopies _copies = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly LookupMissCache _misses = new();
+    private readonly FakeCoverStorage _covers = new();
+    private readonly FakeCoverDownloader _downloads = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero));
 
     private static BookMetadata Complete(EditionSource source = EditionSource.OpenLibrary, string title = "The Hobbit") =>
@@ -24,7 +27,8 @@ public sealed class LookupIsbnTests
             Publisher: "Mariner Books", PublicationYear: 2012, PageCount: 300, Subjects: ["Fantasy"]);
 
     private LookupIsbn Lookup(params IBookMetadataProvider[] providers) =>
-        new(_editions, _copies, providers, new EditionWriter(_editions, _people), _misses, _unitOfWork, _time);
+        new(_editions, _copies, providers, new EditionWriter(_editions, _people),
+            new CoverImages(new FakeImageProcessor(), _covers, _downloads), _misses, _unitOfWork, _time);
 
     private Task<IsbnLookupResult> RunAsync(LookupIsbn lookup, string isbn = HobbitIsbn) =>
         lookup.HandleAsync(new LookupIsbnRequest(isbn), CancellationToken.None);
@@ -163,6 +167,45 @@ public sealed class LookupIsbnTests
         Assert.Same(manual, contributors[0].Person); // a manual person with that name is reused
         Assert.NotSame(otherWithSameName, contributors[1].Person); // a different key is a different person
         Assert.Equal(3, _people.All.Count);
+    }
+
+    [Fact]
+    public async Task The_cover_is_downloaded_checked_and_stored_under_a_new_id()
+    {
+        var url = new Uri("https://covers.openlibrary.org/b/isbn/9780547928227-L.jpg?default=false");
+        _downloads.Images[url] = "IMG data"u8.ToArray();
+
+        var result = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = url })));
+
+        var coverId = Assert.IsType<Guid>(result.Edition?.CoverImageId);
+        Assert.Equal("JPEG"u8.ToArray(), _covers.Files[coverId]);
+        Assert.Equal(coverId, Assert.Single(_editions.All).CoverImageId);
+    }
+
+    [Fact]
+    public async Task A_missing_or_broken_cover_still_saves_the_book()
+    {
+        var broken = new Uri("https://covers.openlibrary.org/broken.jpg");
+        _downloads.Images[broken] = "<html>"u8.ToArray();
+
+        var missing = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = new Uri("https://covers.openlibrary.org/none.jpg") })));
+        var notAPicture = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = broken })), "9780441013593");
+
+        Assert.Equal(LookupOutcome.Found, missing.Outcome);
+        Assert.Null(missing.Edition?.CoverImageId);
+        Assert.Null(notAPicture.Edition?.CoverImageId);
+        Assert.Empty(_covers.Files);
+    }
+
+    [Fact]
+    public async Task A_catalog_hit_downloads_nothing()
+    {
+        await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = new Uri("https://covers.openlibrary.org/a.jpg") })));
+        _downloads.Requested.Clear();
+
+        await RunAsync(Lookup(new FakeProvider(Complete())));
+
+        Assert.Empty(_downloads.Requested);
     }
 
     [Fact]

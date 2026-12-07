@@ -177,13 +177,14 @@ internal static class BookMapping
     public static EditionDto ToDto(this Edition e) => new(
         e.Id, e.Version, e.Isbn13, e.Isbn10, e.Title, e.Subtitle, e.EditionStatement,
         e.Contributors.OrderBy(c => c.Position).Select(c => new ContributorDto(c.Person.Name, c.Role)).ToList(),
-        e.HasUnknownAuthor, e.Publisher, e.PublicationYear, e.PageCount, e.Language, e.Description, e.Format, e.Source);
+        e.HasUnknownAuthor, e.Publisher, e.PublicationYear, e.PageCount, e.Language, e.Description, e.Format, e.Source,
+        e.CoverImageId);
 
     public static CopyDto ToDto(this Copy c, Edition edition, IEnumerable<string> tagNames) => new(
         c.Id, c.Version, edition.ToDto(), c.Condition, c.Location, c.IsSigned, c.SignedNotes, c.IsFirstEdition,
         c.IsRareCollectible, tagNames.Order(StringComparer.OrdinalIgnoreCase).ToList(), c.DateAcquired,
         c.PurchasePrice is { } price ? new MoneyDto(price.Amount, price.Currency) : null,
-        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.CreatedAt, c.UpdatedAt);
+        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.UserCoverImageId, c.CreatedAt, c.UpdatedAt);
 
     public static CopyDetails ToDetails(this CopyInput input) => new()
     {

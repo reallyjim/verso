@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
 using Verso.Application.Books;
+using Verso.Application.Covers;
 using Verso.Application.Lookup;
 
 namespace Verso.Application;
@@ -29,6 +30,11 @@ public static class ApplicationRegistration
         services.AddScoped<GetEdition>();
         services.AddScoped<CreateEdition>();
         services.AddScoped<UpdateEdition>();
+
+        services.AddScoped<CoverImages>();
+        services.AddScoped<GetCover>();
+        services.AddScoped<SetCopyCover>();
+        services.AddScoped<RemoveCopyCover>();
 
         services.AddSingleton<LookupMissCache>();
         services.AddScoped<LookupIsbn>();

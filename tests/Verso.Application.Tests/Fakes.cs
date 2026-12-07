@@ -1,6 +1,7 @@
 using Verso.Application.Accounts;
 using Verso.Application.Books;
 using Verso.Application.Common;
+using Verso.Application.Covers;
 using Verso.Application.Libraries;
 using Verso.Application.Lookup;
 using Verso.Domain.Accounts;
@@ -148,5 +149,45 @@ internal sealed class FakeProvider(BookMetadata? result = null, bool unavailable
     {
         Calls++;
         return unavailable ? throw new BookProviderUnavailableException("Fake") : Task.FromResult(result);
+    }
+}
+
+internal sealed class FakeCoverStorage : ICoverStorage
+{
+    public Dictionary<Guid, byte[]> Files { get; } = [];
+
+    public Task SaveAsync(Guid id, byte[] jpeg, CancellationToken cancellationToken)
+    {
+        Files[id] = jpeg;
+        return Task.CompletedTask;
+    }
+
+    public Task<Stream?> OpenReadAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream?>(Files.TryGetValue(id, out var data) ? new MemoryStream(data) : null);
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Files.Remove(id);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Treats bytes starting with "IMG" as a picture and turns them into "JPEG"; anything else is refused.</summary>
+internal sealed class FakeImageProcessor : IImageProcessor
+{
+    public byte[] ToCoverJpeg(byte[] data) =>
+        data is [(byte)'I', (byte)'M', (byte)'G', ..] ? "JPEG"u8.ToArray() : throw new InvalidImageException("Not a picture.");
+}
+
+internal sealed class FakeCoverDownloader : ICoverDownloader
+{
+    public Dictionary<Uri, byte[]> Images { get; } = [];
+
+    public List<Uri> Requested { get; } = [];
+
+    public Task<byte[]?> DownloadAsync(Uri url, CancellationToken cancellationToken)
+    {
+        Requested.Add(url);
+        return Task.FromResult(Images.GetValueOrDefault(url));
     }
 }

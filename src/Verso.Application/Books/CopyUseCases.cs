@@ -1,4 +1,5 @@
 using Verso.Application.Common;
+using Verso.Application.Covers;
 using Verso.Application.Libraries;
 using Verso.Domain.Catalog;
 using Verso.Domain.Libraries;
@@ -104,14 +105,18 @@ public sealed class UpdateCopy(
     }
 }
 
-/// <summary>Deletes a copy. Its edition stays in the shared catalog.</summary>
-public sealed class DeleteCopy(ICopyRepository copies, IUnitOfWork unitOfWork)
+/// <summary>Deletes a copy and the user's own photo of it. Its edition (and the edition's cover) stays in the shared catalog.</summary>
+public sealed class DeleteCopy(ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork)
 {
     public async Task HandleAsync(Guid id, CancellationToken cancellationToken)
     {
         var copy = await copies.FindByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Book not found.");
         copies.Remove(copy);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (copy.UserCoverImageId is { } photo)
+        {
+            await covers.DeleteAsync(photo, CancellationToken.None);
+        }
     }
 }
 

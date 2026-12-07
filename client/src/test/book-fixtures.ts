@@ -24,6 +24,7 @@ export const hobbit: Copy = {
     description: 'A hobbit goes on an adventure.',
     format: 'Hardcover',
     source: 'Manual',
+    coverImageId: '0193a4d2-0000-4000-8000-0000000000f1',
   },
   condition: 'Good',
   location: 'Study',
@@ -38,6 +39,7 @@ export const hobbit: Copy = {
   readingStatus: 'Read',
   personalRating: 5,
   personalNotes: null,
+  userCoverImageId: null,
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
 }
@@ -55,6 +57,7 @@ export function summaryOf(copy: Copy): CopySummary {
     isFirstEdition: copy.isFirstEdition,
     isRareCollectible: copy.isRareCollectible,
     readingStatus: copy.readingStatus,
+    coverImageId: copy.userCoverImageId ?? copy.edition.coverImageId,
     createdAt: copy.createdAt,
   }
 }

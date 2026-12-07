@@ -276,3 +276,28 @@ Nothing is stored in state, and no effect keeps anything in step: if a value can
 other state, compute it.
 - Docs: https://react.dev/learn/you-might-not-need-an-effect#updating-state-based-on-props-or-state
 - Example: `client/src/features/books/components/BookForm.tsx`
+
+## Slice (f): covers
+
+### Holding a DOM element: `useRef`
+The photo button opens a hidden `<input type="file">` by calling `fileInput.current?.click()`. A ref is a box
+that survives re-renders without causing one, like a field holding a reference to a WinForms control. React
+fills it in when it renders the element. Use refs for talking to the DOM (focus, click, measure), not for
+data the screen shows.
+- Docs: https://react.dev/learn/manipulating-the-dom-with-refs
+- Example: `client/src/features/books/components/CoverPhotoControls.tsx`
+
+### State that resets itself
+`BookCover` remembers *which* cover failed to load (`failedId`), not just "it failed". When the component is
+given a new cover, `failedId !== coverId` and it simply tries again, so no effect is needed to reset a flag
+when a prop changes.
+- Docs: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+- Example: `client/src/features/books/components/BookCover.tsx`
+
+### Uploading a file through the generated client
+The upload is `multipart/form-data`: the hook builds a `FormData` in openapi-fetch's `bodySerializer`, and
+the browser sets the content type and boundary itself. `mutate(file, { onSuccess, onError })` attaches
+callbacks for one call only, here to show a toast; the hook's own `onSuccess` still invalidates the cache.
+- Docs: https://openapi-ts.dev/openapi-fetch/api#bodyserializer,
+  https://tanstack.com/query/latest/docs/framework/react/guides/mutations#mutation-side-effects
+- Example: `client/src/features/books/hooks/useCoverMutations.ts`

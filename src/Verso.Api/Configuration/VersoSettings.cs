@@ -16,6 +16,7 @@ public sealed class VersoSettings
     public const string AppBaseUrlKey = "APP_BASE_URL";
     public const string OpenLibraryUserAgentKey = "OPENLIBRARY_USER_AGENT";
     public const string OpenLibraryBaseUrlKey = "OPENLIBRARY_BASE_URL";
+    public const string OpenLibraryCoversBaseUrlKey = "OPENLIBRARY_COVERS_BASE_URL";
 
     // POSTGRES_* are only required when DATABASE_CONNECTION (a full override) is not set.
     public string? PostgresDb { get; set; }
@@ -32,6 +33,9 @@ public sealed class VersoSettings
 
     /// <summary>Overrides https://openlibrary.org/, e.g. with a stub server in end-to-end tests. Normally unset.</summary>
     public string? OpenLibraryBaseUrl { get; set; }
+
+    /// <summary>Overrides https://covers.openlibrary.org/, for the same purpose. Normally unset.</summary>
+    public string? OpenLibraryCoversBaseUrl { get; set; }
     public string CoversPath { get; set; } = "/data/covers";
     public string? AdminEmail { get; set; }
     public string? AdminInitialPassword { get; set; }
@@ -60,6 +64,7 @@ public sealed class VersoSettings
         OpenLibraryUserAgent = Read(configuration, OpenLibraryUserAgentKey) ?? "";
         GoogleBooksApiKey = Read(configuration, "GOOGLE_BOOKS_API_KEY");
         OpenLibraryBaseUrl = Read(configuration, OpenLibraryBaseUrlKey);
+        OpenLibraryCoversBaseUrl = Read(configuration, OpenLibraryCoversBaseUrlKey);
         CoversPath = Read(configuration, "COVERS_PATH") ?? "/data/covers";
         AdminEmail = Read(configuration, "ADMIN_EMAIL");
         AdminInitialPassword = Read(configuration, "ADMIN_INITIAL_PASSWORD");

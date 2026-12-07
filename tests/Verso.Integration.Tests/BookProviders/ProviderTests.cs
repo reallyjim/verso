@@ -14,7 +14,8 @@ public sealed class OpenLibraryProviderTests
     private readonly RecordedBookApis _apis = new();
 
     private OpenLibraryProvider Provider() =>
-        new(new HttpClient(_apis) { BaseAddress = BookProviderOptions.DefaultOpenLibraryBaseUrl }, NullLogger<OpenLibraryProvider>.Instance);
+        new(new HttpClient(_apis) { BaseAddress = BookProviderOptions.DefaultOpenLibraryBaseUrl }, new BookProviderOptions("tests"),
+            NullLogger<OpenLibraryProvider>.Instance);
 
     [Fact]
     public async Task Maps_the_edition_work_and_author()
@@ -35,6 +36,7 @@ public sealed class OpenLibraryProviderTests
         Assert.StartsWith("Bilbo Baggins is a hobbit", book.Description); // the edition's own description wins
         Assert.Contains("Fantasy", book.Subjects!);
         Assert.True(book.IsComplete);
+        Assert.Equal(new Uri("https://covers.openlibrary.org/b/isbn/9780547928227-L.jpg?default=false"), book.CoverUrl);
         Assert.Equal(1, _apis.CountTo("/works/OL27482W.json"));
     }
 
@@ -121,6 +123,9 @@ public sealed class GoogleBooksProviderTests
         Assert.Equal("en", book.Language);
         Assert.Equal("Set on the desert planet Arrakis, Dune is the story of Paul Atreides.\nA Herbert & sons classic.", book.Description);
         Assert.Equal(["Fiction"], book.Subjects);
+        Assert.Equal(
+            new Uri("https://books.google.com/books/content?id=B1hSG45JCX4C&printsec=frontcover&img=1&zoom=1&source=gbs_api"),
+            book.CoverUrl);
     }
 
     [Fact]

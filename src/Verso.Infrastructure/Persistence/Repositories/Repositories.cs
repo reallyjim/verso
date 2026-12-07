@@ -44,8 +44,15 @@ internal sealed class UnitOfWork(VersoDbContext db) : IUnitOfWork
 
     // EF Core compares the row's current xmin with the property's *original* value in the UPDATE's WHERE
     // clause, so setting the original value to what the client loaded turns a stale write into a conflict.
-    public void ExpectVersion(object entity, uint version) =>
-        db.Entry(entity).Property(nameof(Domain.Libraries.Copy.Version)).OriginalValue = version;
+    // That check only runs if EF Core sends an UPDATE, and it sends none when no value changed (say, the same
+    // form submitted twice). Marking UpdatedAt as modified forces the UPDATE, so a stale version is always
+    // refused, even for a save that would change nothing.
+    public void ExpectVersion(object entity, uint version)
+    {
+        var entry = db.Entry(entity);
+        entry.Property(nameof(Domain.Libraries.Copy.Version)).OriginalValue = version;
+        entry.Property(nameof(Domain.Libraries.Copy.UpdatedAt)).IsModified = true;
+    }
 
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {

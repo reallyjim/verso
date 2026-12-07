@@ -23,7 +23,7 @@
 
   <!-- Recorded provider responses, shared with the end-to-end tests (see tests/fixtures/README.md). -->
   <ItemGroup>
-    <None Include="..\fixtures\**\*.json" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\**\*.json;..\fixtures\**\*.jpg" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

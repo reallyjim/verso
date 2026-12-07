@@ -10,7 +10,7 @@ import type { CopySummary } from '@/features/books/hooks/useCopies'
 export function CopyCard({ copy }: { copy: CopySummary }) {
   return (
     <article className="group relative flex h-full flex-col gap-2 rounded-lg border bg-card p-3 text-card-foreground transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:bg-muted/50">
-      <BookCover title={copy.title} />
+      <BookCover coverId={copy.coverImageId} title={copy.title} />
       <div className="flex flex-1 flex-col gap-1">
         <h2 className="line-clamp-2 font-heading text-sm leading-snug font-semibold">
           <Link to={`/books/${copy.id}`} className="outline-none after:absolute after:inset-0">

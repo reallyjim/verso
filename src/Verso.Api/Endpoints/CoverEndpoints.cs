@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Verso.Application.Books;
+using Verso.Application.Covers;
+
+namespace Verso.Api.Endpoints;
+
+/// <summary>Cover images (docs/SPEC.md 10 and 11.2): GET /api/covers/{id}, and a copy's own photo.</summary>
+public static class CoverEndpoints
+{
+    // Room for the multipart envelope around a file of the maximum size.
+    private const long MaxUploadRequestBytes = CoverLimits.MaxBytes + 64 * 1024;
+
+    public static void MapCovers(RouteGroupBuilder group)
+    {
+        group.WithTags("Covers").ProducesProblem(StatusCodes.Status401Unauthorized);
+        group.MapGet("/{id:guid}", GetCover).WithName("GetCover")
+            .Produces(StatusCodes.Status200OK, typeof(Stream), "image/jpeg")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    public static void MapCopyCovers(RouteGroupBuilder group)
+    {
+        group.WithTags("Covers")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPost("/{id:guid}/cover", SetCopyCover).WithName("SetCopyCover")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            // Form binding would add ASP.NET Core's built-in anti-forgery check, which expects its middleware.
+            // Verso's AntiforgeryFilter on the /api group already checks the X-XSRF-TOKEN header (tested).
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(MaxUploadRequestBytes));
+        group.MapDelete("/{id:guid}/cover", RemoveCopyCover).WithName("RemoveCopyCover");
+    }
+
+    /// <summary>
+    /// Covers never change (a new picture gets a new ID), so the browser may keep them for a year without
+    /// asking again. "private": they are only for the signed-in user, never for shared caches.
+    /// </summary>
+    private static async Task<FileStreamHttpResult> GetCover(
+        Guid id, GetCover getCover, HttpContext context, CancellationToken cancellationToken)
+    {
+        var stream = await getCover.HandleAsync(id, cancellationToken);
+        context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return TypedResults.Stream(stream, "image/jpeg");
+    }
+
+    private static async Task<Ok<CopyDto>> SetCopyCover(
+        Guid id, IFormFile file, SetCopyCover setCopyCover, CancellationToken cancellationToken)
+    {
+        var data = new byte[Math.Min(file.Length, CoverLimits.MaxBytes + 1)];
+        await using (var stream = file.OpenReadStream())
+        {
+            await stream.ReadAtLeastAsync(data, data.Length, throwOnEndOfStream: false, cancellationToken);
+        }
+
+        return TypedResults.Ok(await setCopyCover.HandleAsync(id, data, cancellationToken));
+    }
+
+    private static async Task<Ok<CopyDto>> RemoveCopyCover(Guid id, RemoveCopyCover removeCopyCover, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await removeCopyCover.HandleAsync(id, cancellationToken));
+}

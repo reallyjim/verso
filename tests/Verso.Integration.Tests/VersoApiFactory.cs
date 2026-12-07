@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Infrastructure.BookProviders;
+using Verso.Infrastructure.Covers;
 using Verso.Integration.Tests.BookProviders;
 
 namespace Verso.Integration.Tests;
@@ -31,7 +32,11 @@ public sealed class VersoApiFactory(
         ["OPENLIBRARY_USER_AGENT"] = "VersoTests/1.0 (tests@example.invalid)",
         ["ADMIN_EMAIL"] = AdminEmail,
         ["ADMIN_INITIAL_PASSWORD"] = AdminInitialPassword,
+        ["COVERS_PATH"] = Path.Combine(Path.GetTempPath(), "verso-test-covers", Guid.NewGuid().ToString("N")),
     };
+
+    /// <summary>Where this instance stores cover images (a fresh temporary directory per test).</summary>
+    public string CoversPath => settings.GetValueOrDefault("COVERS_PATH") ?? "";
 
     /// <summary>
     /// A client that behaves like the SPA in a browser: it keeps cookies and sends the XSRF-TOKEN cookie
@@ -40,6 +45,15 @@ public sealed class VersoApiFactory(
     /// </summary>
     public HttpClient CreateBrowserLikeClient() =>
         CreateDefaultClient(new Uri("http://localhost"), new AntiforgeryHeaderHandler(), new CookieContainerHandler());
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (CoversPath.StartsWith(Path.GetTempPath(), StringComparison.Ordinal) && Directory.Exists(CoversPath))
+        {
+            Directory.Delete(CoversPath, recursive: true);
+        }
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -61,6 +75,7 @@ public sealed class VersoApiFactory(
             // Registered after the app's own configuration, so these primary handlers win.
             services.AddHttpClient(OpenLibraryProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
             services.AddHttpClient(GoogleBooksProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+            services.AddHttpClient(HttpCoverDownloader.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
         });
     }
 }

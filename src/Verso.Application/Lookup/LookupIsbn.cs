@@ -1,5 +1,6 @@
 using Verso.Application.Books;
 using Verso.Application.Common;
+using Verso.Application.Covers;
 using Verso.Domain.Catalog;
 using Verso.Domain.Common;
 
@@ -42,6 +43,7 @@ public sealed class LookupIsbn(
     ICopyRepository copies,
     IEnumerable<IBookMetadataProvider> providers,
     EditionWriter editionWriter,
+    CoverImages coverImages,
     LookupMissCache misses,
     IUnitOfWork unitOfWork,
     TimeProvider time)
@@ -95,6 +97,12 @@ public sealed class LookupIsbn(
         }
 
         var edition = await editionWriter.CreateFromProviderAsync(data, isbn, now, cancellationToken);
+        if (data.CoverUrl is { } coverUrl)
+        {
+            // Downloaded once, when the edition enters the catalog (docs/SPEC.md 10). No cover is no problem.
+            edition.SetCover(await coverImages.TryStoreDownloadAsync(coverUrl, cancellationToken));
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await FoundAsync(edition, isbn, fromCatalog: false, cancellationToken);
     }

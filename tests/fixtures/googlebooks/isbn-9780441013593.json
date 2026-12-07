@@ -40,7 +40,11 @@
         "language": "en",
         "previewLink": "http://books.google.com/books?id=B1hSG45JCX4C",
         "infoLink": "http://books.google.com/books?id=B1hSG45JCX4C",
-        "canonicalVolumeLink": "https://books.google.com/books/about/Dune.html?id=B1hSG45JCX4C"
+        "canonicalVolumeLink": "https://books.google.com/books/about/Dune.html?id=B1hSG45JCX4C",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=B1hSG45JCX4C&printsec=frontcover&img=1&zoom=5&edge=curl&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=B1hSG45JCX4C&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
+        }
       },
       "saleInfo": {
         "country": "US",

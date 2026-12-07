@@ -2,7 +2,9 @@ using System.Net.Http.Headers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
+using Verso.Application.Covers;
 using Verso.Application.Lookup;
+using Verso.Infrastructure.Covers;
 
 namespace Verso.Infrastructure.BookProviders;
 
@@ -14,9 +16,11 @@ public sealed record BookProviderOptions(
     string UserAgent,
     string? GoogleBooksApiKey = null,
     Uri? OpenLibraryBaseUrl = null,
-    Uri? GoogleBooksBaseUrl = null)
+    Uri? GoogleBooksBaseUrl = null,
+    Uri? OpenLibraryCoversBaseUrl = null)
 {
     public static readonly Uri DefaultOpenLibraryBaseUrl = new("https://openlibrary.org/");
+    public static readonly Uri DefaultOpenLibraryCoversBaseUrl = new("https://covers.openlibrary.org/");
     public static readonly Uri DefaultGoogleBooksBaseUrl = new("https://www.googleapis.com/");
 }
 
@@ -54,10 +58,24 @@ public static class BookProviderRegistration
             })
             .AddResilienceHandler("provider", ConfigureResilience);
 
+        // Covers come from other hosts than the metadata, so they have their own client. Open Library sends
+        // covers through redirects to the Internet Archive, which HttpClient follows.
+        services.AddHttpClient<HttpCoverDownloader>(HttpCoverDownloader.ClientName, (provider, client) =>
+                client.DefaultRequestHeaders.TryAddWithoutValidation(
+                    "User-Agent", provider.GetRequiredService<BookProviderOptions>().UserAgent))
+            .AddResilienceHandler("provider", ConfigureResilience);
+
         services.AddTransient<IBookMetadataProvider>(provider => provider.GetRequiredService<OpenLibraryProvider>());
         services.AddTransient<IBookMetadataProvider>(provider => provider.GetRequiredService<GoogleBooksProvider>());
+        services.AddTransient<ICoverDownloader>(provider => provider.GetRequiredService<HttpCoverDownloader>());
         return services;
     }
+
+    /// <summary>Cover storage on the COVERS_PATH directory, and SkiaSharp to check and re-encode pictures.</summary>
+    public static IServiceCollection AddVersoCovers(this IServiceCollection services, Func<IServiceProvider, string> coversPath) =>
+        services
+            .AddSingleton<ICoverStorage>(provider => new FileSystemCoverStorage(coversPath(provider)))
+            .AddSingleton<IImageProcessor, SkiaImageProcessor>();
 
     /// <summary>
     /// docs/SPEC.md 8.4, outermost first:
@@ -67,7 +85,7 @@ public static class BookProviderRegistration
     ///   once for 30 seconds instead of each waiting for a timeout;
     /// - 5 seconds per attempt.
     /// </summary>
-    private static void ConfigureResilience(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
+    internal static void ConfigureResilience(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
     {
         // Network timeouts and delays run on the real clock, also in tests that replace the app's TimeProvider.
         pipeline.TimeProvider = TimeProvider.System;

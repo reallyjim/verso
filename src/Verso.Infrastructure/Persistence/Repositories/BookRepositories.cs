@@ -67,7 +67,8 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
             .Select(x => new CopySummary(
                 x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
                 x.Edition.PublicationYear, x.Edition.Format, x.Copy.IsSigned, x.Copy.IsFirstEdition,
-                x.Copy.IsRareCollectible, x.Copy.ReadingStatus, x.Copy.CreatedAt))
+                x.Copy.IsRareCollectible, x.Copy.ReadingStatus, x.Copy.UserCoverImageId ?? x.Edition.CoverImageId,
+                x.Copy.CreatedAt))
             .ToListAsync(cancellationToken);
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);
     }

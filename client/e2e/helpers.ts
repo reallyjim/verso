@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * Shared by the specs that change data (books, lookup). They run only against a throwaway stack
@@ -35,3 +35,17 @@ export async function signIn(page: Page) {
   }
   await expect(library).toBeVisible()
 }
+
+/** Waits until an <img> has actually loaded a picture (not just rendered the element). */
+export async function expectLoadedImage(image: Locator) {
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBeGreaterThan(0)
+}
+
+/** A small JPEG to upload: the generated stand-in cover from the backend test fixtures. */
+export const samplePhoto = new URL(
+  '../../tests/fixtures/openlibrary/covers/b/isbn/9780547928227-L.jpg',
+  import.meta.url,
+).pathname

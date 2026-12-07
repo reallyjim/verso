@@ -43,6 +43,15 @@ public sealed class RecordedBookApis : HttpMessageHandler
             return Json(File.Exists(file) ? File.ReadAllText(file) : """{ "kind": "books#volumes", "totalItems": 0 }""");
         }
 
+        if (uri.Host == "covers.openlibrary.org")
+        {
+            // Served from openlibrary/covers/, the same files the end-to-end stub server serves at /covers/.
+            var file = Path.Combine([FixtureRoot, "openlibrary", "covers", .. uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)]);
+            return File.Exists(file)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(file)) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
         if (uri.Host == "openlibrary.org")
         {
             var file = Path.Combine([FixtureRoot, "openlibrary", .. uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)]);

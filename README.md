@@ -3,11 +3,11 @@
 A self-hosted book library inventory. See [docs/SPEC.md](docs/SPEC.md) for the full specification and
 [CLAUDE.md](CLAUDE.md) for the working rules.
 
-**Status:** slices (a) to (e) complete: skeletons, configuration, health check, the SPA served by the API,
+**Status:** slices (a) to (f) complete: skeletons, configuration, health check, the SPA served by the API,
 the Postgres schema with migrations, sign-in (cookie auth, anti-forgery, admin bootstrap, invitations),
-books (the library page, book detail, and adding, editing and deleting books by hand), and adding a book by
-ISBN lookup (Open Library, with Google Books as an optional fallback). Covers, search and filters, bulk add
-and export come next.
+books (the library page, book detail, and adding, editing and deleting books by hand), adding a book by
+ISBN lookup (Open Library, with Google Books as an optional fallback), and covers (downloaded from the
+provider, or your own photo of a copy). Search and filters, bulk add and export come next.
 
 ## Prerequisites
 - .NET 10 SDK
@@ -28,7 +28,17 @@ a required one is absent. `.env` is git-ignored.
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
 | `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
 | `OPENLIBRARY_BASE_URL` | No | Replaces `https://openlibrary.org/`; only for pointing end-to-end tests at a stub server |
+| `OPENLIBRARY_COVERS_BASE_URL` | No | Replaces `https://covers.openlibrary.org/`; likewise only for end-to-end tests |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
+
+## Covers
+When a lookup adds a book to the catalog, its cover is downloaded once from the provider (Open Library, or
+Google Books). On a book's page you can add your own photo of your copy, for example the signed title page;
+it is shown instead of the cover. Every picture is decoded and saved again as a plain JPEG (at most 1200
+pixels on its longer side), which drops metadata such as a phone's GPS position; uploads must be JPEG, PNG
+or WebP and at most 5 MB. Files live in `COVERS_PATH` (the `covers` volume in Docker Compose) under opaque
+IDs, and are served at `/api/covers/{id}` to signed-in users. Image handling uses
+[SkiaSharp](https://github.com/mono/SkiaSharp) (MIT).
 
 ## Accounts and sign-in
 - **First run:** when the database has no users, startup creates an Admin from `ADMIN_EMAIL` and
@@ -145,7 +155,7 @@ docker run -d --rm --name verso-e2e-books --network verso-e2e \
 E2E_ENV="-e POSTGRES_HOST=verso-e2e-db -e POSTGRES_DB=verso -e POSTGRES_USER=verso_app -e POSTGRES_PASSWORD=e2e \
   -e ADMIN_EMAIL=admin@e2e.test -e ADMIN_INITIAL_PASSWORD=e2e-initial-pass-1 \
   -e APP_BASE_URL=http://localhost:18080 -e OPENLIBRARY_USER_AGENT=Verso-e2e/1.0 \
-  -e OPENLIBRARY_BASE_URL=http://verso-e2e-books"
+  -e OPENLIBRARY_BASE_URL=http://verso-e2e-books -e OPENLIBRARY_COVERS_BASE_URL=http://verso-e2e-books/covers/"
 docker build -t verso .
 docker run --rm --network verso-e2e $E2E_ENV verso migrate
 docker run -d --rm --name verso-e2e-app --network verso-e2e -p 18080:8080 $E2E_ENV verso

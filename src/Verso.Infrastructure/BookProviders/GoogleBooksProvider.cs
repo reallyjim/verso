@@ -18,6 +18,9 @@ public sealed partial class GoogleBooksProvider(HttpClient http, BookProviderOpt
 {
     public const string ClientName = "GoogleBooks";
 
+    /// <summary>Where Google Books serves cover images.</summary>
+    public const string CoverHost = "books.google.com";
+
     public async Task<BookMetadata?> FindByIsbnAsync(Isbn isbn, CancellationToken cancellationToken)
     {
         if (options.GoogleBooksApiKey is null)
@@ -52,7 +55,31 @@ public sealed partial class GoogleBooksProvider(HttpClient http, BookProviderOpt
             PageCount: volume.Int("pageCount"),
             Language: volume.String("language"),
             Description: PlainText(volume.String("description")),
-            Subjects: volume.Strings("categories").ToList());
+            Subjects: volume.Strings("categories").ToList(),
+            CoverUrl: CoverUrl(volume));
+    }
+
+    /// <summary>
+    /// The largest image link offered, over HTTPS (Google lists http:// links), without the page-curl effect
+    /// Google draws on thumbnails.
+    /// </summary>
+    private static Uri? CoverUrl(JsonElement volume)
+    {
+        if (!volume.TryGetProperty("imageLinks", out var links))
+        {
+            return null;
+        }
+
+        var link = new[] { "large", "medium", "small", "thumbnail", "smallThumbnail" }
+            .Select(size => links.String(size))
+            .FirstOrDefault(l => l is not null);
+        if (link is null || !Uri.TryCreate(link.Replace("&edge=curl", "", StringComparison.Ordinal), UriKind.Absolute, out var uri)
+            || uri.Host != CoverHost)
+        {
+            return null;
+        }
+
+        return new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
     }
 
     private static IEnumerable<string?> Identifiers(JsonElement item) =>

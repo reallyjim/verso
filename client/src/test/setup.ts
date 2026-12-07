@@ -3,6 +3,9 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { clearToasts } from '@/lib/toast'
 import { server } from '@/test/msw-server'
+import { nodeUploadClasses } from '@/test/node-uploads'
+
+const uploadClasses = await nodeUploadClasses()
 
 // Pages are lazy-loaded; when many test files run in parallel, the first import of a page can take
 // longer than Testing Library's default 1 s wait for findBy* queries.
@@ -26,6 +29,10 @@ beforeEach(() => {
       disconnect() {}
     },
   )
+  // File uploads: see node-uploads.ts.
+  vi.stubGlobal('File', uploadClasses.File)
+  vi.stubGlobal('Blob', uploadClasses.Blob)
+  vi.stubGlobal('FormData', uploadClasses.FormData)
   // jsdom has no matchMedia; the sidebar uses it to detect phone-sized screens.
   vi.stubGlobal(
     'matchMedia',

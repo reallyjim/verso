@@ -892,6 +892,185 @@
         }
       }
     },
+    "/api/covers/{id}": {
+      "get": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "GetCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/copies/{id}/cover": {
+      "post": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "SetCopyCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "RemoveCopyCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/invitations": {
       "get": {
         "tags": [
@@ -1191,6 +1370,7 @@
           "readingStatus",
           "personalRating",
           "personalNotes",
+          "userCoverImageId",
           "createdAt",
           "updatedAt"
         ],
@@ -1282,6 +1462,13 @@
               "null",
               "string"
             ]
+          },
+          "userCoverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "createdAt": {
             "type": "string",
@@ -1393,6 +1580,7 @@
           "isFirstEdition",
           "isRareCollectible",
           "readingStatus",
+          "coverImageId",
           "createdAt"
         ],
         "type": "object",
@@ -1445,6 +1633,13 @@
           },
           "readingStatus": {
             "$ref": "#/components/schemas/ReadingStatus"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "createdAt": {
             "type": "string",
@@ -1533,7 +1728,8 @@
           "language",
           "description",
           "format",
-          "source"
+          "source",
+          "coverImageId"
         ],
         "type": "object",
         "properties": {
@@ -1625,6 +1821,13 @@
           },
           "source": {
             "$ref": "#/components/schemas/EditionSource"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -1761,6 +1964,10 @@
             }
           }
         }
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
       },
       "InvitationPreview": {
         "required": [
@@ -2032,6 +2239,10 @@
           "DidNotFinish"
         ]
       },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "UpdateCopyCommand": {
         "required": [
           "version",
@@ -2104,6 +2315,9 @@
     },
     {
       "name": "Lookup"
+    },
+    {
+      "name": "Covers"
     },
     {
       "name": "Admin"

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { hasThrowawayStack, signIn } from './helpers.ts'
+import { expectLoadedImage, hasThrowawayStack, samplePhoto, signIn } from './helpers.ts'
 
 /**
- * Manual add, edit with a signed note, and delete (docs/SPEC.md 17), end to end.
+ * Manual add, edit with a signed note, a photo, and delete (docs/SPEC.md 17), end to end.
  *
  * Like auth.spec.ts, this changes data, so it runs only against a throwaway stack (see e2e/helpers.ts).
  */
@@ -36,10 +36,16 @@ test('add a book by hand, edit it with a signed note, and delete it', async ({ p
   await expect(page.getByRole('list', { name: 'Flags' }).getByText('Signed')).toBeVisible()
   await expect(page.getByText('Study, shelf 3')).toBeVisible()
 
-  // The library shows it, with its badge, without a reload
+  // Add a photo of the copy; it replaces the placeholder cover
+  await page.getByLabel('Photo of your copy', { exact: true }).setInputFiles(samplePhoto)
+  await expect(page.getByText('Photo added', { exact: true })).toBeVisible()
+  await expectLoadedImage(page.getByRole('img', { name: `Cover of ${title}` }))
+
+  // The library shows it, with its badge and photo, without a reload
   await page.getByRole('link', { name: 'Library' }).first().click()
   const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) })
   await expect(card.getByText('Signed')).toBeVisible()
+  await expectLoadedImage(card.getByRole('img', { name: `Cover of ${title}` }))
 
   // Delete, after confirming
   await card.getByRole('link', { name: title }).click()
