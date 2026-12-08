@@ -197,6 +197,103 @@ Forwarded headers are trusted only from the same machine and private networks (1
 172.16.0.0/12, 192.168.0.0/16, ::1, fc00::/7), which covers a proxy on the Docker network or the home LAN.
 A proxy on a public address is not supported without changing `ReverseProxy.TrustedNetworks`.
 
+### Deploying to Unraid (without a registry)
+The image is built on your development machine and copied to the server over SSH with `docker save` and
+`docker load`, so it is never published to Docker Hub or any other registry. Unraid runs it with Compose,
+so `migrate` still runs before the app. The examples assume you log in as `root` to a server called
+`tower`; use your server's name or IP.
+
+**One-time setup on Unraid**
+
+1. Enable SSH under *Settings → Management Access*.
+2. Install the **Docker Compose Manager** plugin from Community Applications.
+3. Create the covers folder. The app runs as user 1654, not Unraid's usual `nobody`, so the folder must
+   belong to that user:
+   ```bash
+   ssh root@tower 'mkdir -p /mnt/user/appdata/verso/covers && chown -R 1654:1654 /mnt/user/appdata/verso/covers'
+   ```
+
+**Build and copy the image (each release)**, from the repository on your development machine:
+
+```bash
+TAG=$(git rev-parse --short HEAD)          # one tag per release makes rollback easy
+docker build -t verso:$TAG .
+docker save verso:$TAG | gzip | ssh root@tower 'gunzip | docker load'
+```
+
+Unraid is x86-64: when building on an ARM machine (such as an Apple Silicon Mac), add
+`--platform linux/amd64` to `docker build`.
+
+**The Compose stack.** In Compose Manager, add a stack named `verso` with this file. It differs from the
+repository's `docker-compose.yml`: it uses the copied image instead of building one (`pull_policy: never`
+stops Docker from looking for it online), and keeps covers in a folder under `appdata` instead of a
+Docker volume.
+
+```yaml
+name: verso
+services:
+  migrate:
+    image: verso:7fd7e11          # the tag you copied
+    pull_policy: never
+    env_file: .env
+    command: ["migrate"]
+    restart: "no"
+  app:
+    image: verso:7fd7e11
+    pull_policy: never
+    env_file: .env
+    environment:
+      COVERS_PATH: /data/covers
+    ports:
+      - "8080:8080"               # change the left side if 8080 is taken on the server
+    volumes:
+      - /mnt/user/appdata/verso/covers:/data/covers
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+```
+
+Put the `.env` file in the stack's folder (Compose Manager shows it; the default is below) and make it
+readable only by root:
+
+```bash
+scp .env root@tower:/boot/config/plugins/compose.manager/projects/verso/.env
+ssh root@tower chmod 600 /boot/config/plugins/compose.manager/projects/verso/.env
+```
+
+On the server's copy, set `APP_BASE_URL` to the address people will use (for example
+`http://tower:8080`, or the `https://` address behind a reverse proxy); invitation links are built from
+it. `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD` do nothing once the database has users. The server must be
+able to reach `POSTGRES_HOST`. Then start the stack with **Compose Up** in the plugin, or over SSH from the
+stack's folder with `docker compose -p verso up -d`.
+
+**Updating.** Build and copy the new image, change both `image:` tags to the new one, and run Compose Up
+again; `migrate` applies any new migrations before the app starts. To roll back, point the tags at the
+previous image. That is only safe if the newer version added no migration; otherwise restore a database
+backup taken before the update. Unraid's Docker tab cannot check for updates to an image that is not in a
+registry, which is expected. Old images pile up: `docker image ls verso` lists them and
+`docker image rm verso:<old-tag>` removes one.
+
+**Notes.** A reverse proxy running on Unraid (Nginx Proxy Manager, SWAG, Traefik) has a private address,
+so [Behind a reverse proxy](#behind-a-reverse-proxy-https) applies unchanged. For backups, the database
+commands below are the same; back up the covers folder directly (or include it in Unraid's appdata
+backup) instead of the `verso_covers` volume:
+
+```bash
+ssh root@tower 'tar czf - -C /mnt/user/appdata/verso/covers .' > verso-covers-$(date +%F).tar.gz
+```
+
+If copying images gets tedious, a private registry container on the server (`registry:2`) lets you
+`docker push` and `docker pull` within your own network instead.
+
 ## Backup and restore
 A backup is two things: the **database** (books, editions, users, invitations) and the **covers volume**
 (the images). Take both at the same time so they match, keep copies off the machine, and try a restore now
