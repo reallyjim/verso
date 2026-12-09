@@ -6,12 +6,16 @@ using Verso.Domain.Libraries;
 
 namespace Verso.Application.Books;
 
-/// <summary>What the library page can sort by (docs/SPEC.md 9). <see cref="Relevance"/> only applies to a search.</summary>
+/// <summary>
+/// What the library page can sort by (docs/SPEC.md 9). <see cref="Relevance"/> only applies to a search.
+/// <see cref="Tag"/> orders by a copy's alphabetically first tag: tags replace a genre field (docs/SPEC.md 3).
+/// </summary>
 public enum CopySort
 {
     Relevance,
     Title,
     Author,
+    Tag,
     PublicationYear,
     DateAdded,
     DateAcquired,
@@ -190,7 +194,7 @@ public sealed class ListCopies(ICopyRepository copies)
 
     /// <summary>Text sorts read A to Z; numbers and dates show the largest or newest first.</summary>
     public static SortDirection DefaultDirection(CopySort sort) =>
-        sort is CopySort.Title or CopySort.Author ? SortDirection.Asc : SortDirection.Desc;
+        sort is CopySort.Title or CopySort.Author or CopySort.Tag ? SortDirection.Asc : SortDirection.Desc;
 
     private static string? NormalizedOrNull(string? value, Func<string, string> normalize) =>
         string.IsNullOrWhiteSpace(value) ? null : normalize(value);

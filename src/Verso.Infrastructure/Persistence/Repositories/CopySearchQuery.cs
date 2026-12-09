@@ -159,7 +159,7 @@ internal static class CopySearchQuery
         return rows;
     }
 
-    public static IQueryable<Row> Sort(IQueryable<Row> rows, SearchText? search, CopyOrder order)
+    public static IQueryable<Row> Sort(VersoDbContext db, IQueryable<Row> rows, SearchText? search, CopyOrder order)
     {
         var descending = order.Direction == SortDirection.Desc;
         var sorted = order.Sort switch
@@ -167,6 +167,10 @@ internal static class CopySearchQuery
             CopySort.Relevance when search is not null => ByRelevance(rows, search),
             CopySort.Title => By(rows, x => x.Edition.Title, descending),
             CopySort.Author => NullsLast(rows, x => x.Edition.PrimaryAuthorSortName, descending),
+            // A copy can have many tags; the first by name stands for it. Untagged copies go last.
+            CopySort.Tag => NullsLast(rows, x => db.Tags
+                .Where(t => x.Copy.Tags.Any(ct => ct.TagId == t.Id))
+                .Min(t => t.NormalizedName), descending),
             CopySort.PublicationYear => NullsLast(rows, x => x.Edition.PublicationYear, descending),
             CopySort.DateAcquired => NullsLast(rows, x => x.Copy.DateAcquired, descending),
             CopySort.PageCount => NullsLast(rows, x => x.Edition.PageCount, descending),

@@ -65,6 +65,7 @@ describe('library view in the URL', () => {
     expect(effectiveSort(read('q=dune'))).toEqual({ sort: 'Relevance', dir: 'Desc' })
     expect(effectiveSort(read('sort=Relevance'))).toEqual({ sort: 'DateAdded', dir: 'Desc' })
     expect(effectiveSort(read('sort=Author'))).toEqual({ sort: 'Author', dir: 'Asc' })
+    expect(effectiveSort(read('sort=Tag'))).toEqual({ sort: 'Tag', dir: 'Asc' })
     expect(effectiveSort(read('sort=PageCount&dir=Asc'))).toEqual({ sort: 'PageCount', dir: 'Asc' })
   })
 

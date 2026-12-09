@@ -467,7 +467,7 @@ export interface components {
             personalNotes?: null | string;
         };
         /** @enum {unknown} */
-        CopySort: "Relevance" | "Title" | "Author" | "PublicationYear" | "DateAdded" | "DateAcquired" | "PageCount" | null;
+        CopySort: "Relevance" | "Title" | "Author" | "Tag" | "PublicationYear" | "DateAdded" | "DateAcquired" | "PageCount" | null;
         CopySummary: {
             /** Format: uuid */
             id: string;

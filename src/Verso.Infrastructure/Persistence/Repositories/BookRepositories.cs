@@ -70,7 +70,7 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
     {
         var rows = CopySearchQuery.Apply(db, filter);
         var total = await rows.CountAsync(cancellationToken);
-        var items = await CopySearchQuery.Sort(rows, filter.Search, order)
+        var items = await CopySearchQuery.Sort(db, rows, filter.Search, order)
             .Skip(paging.Skip).Take(paging.PageSize)
             .Select(x => new CopySummary(
                 x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
@@ -86,7 +86,7 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
         // Two steps: the search query (a join with editions, ranked and sorted) gives the IDs in order, then
         // the copies are loaded with their tags. Include cannot follow a join projection, and sorting by
         // relevance needs the join.
-        var ids = await CopySearchQuery.Sort(CopySearchQuery.Apply(db, filter), filter.Search, order)
+        var ids = await CopySearchQuery.Sort(db, CopySearchQuery.Apply(db, filter), filter.Search, order)
             .Select(x => x.Copy.Id)
             .ToListAsync(cancellationToken);
         if (ids.Count == 0)

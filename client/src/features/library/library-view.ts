@@ -118,7 +118,7 @@ export function effectiveSort(view: LibraryView): { sort: CopySort; dir: SortDir
 }
 
 export function defaultDirection(sort: CopySort): SortDirection {
-  return sort === 'Title' || sort === 'Author' ? 'Asc' : 'Desc'
+  return sort === 'Title' || sort === 'Author' || sort === 'Tag' ? 'Asc' : 'Desc'
 }
 
 /** The view's filters and sort, as API query parameters: what the list and the export have in common. */

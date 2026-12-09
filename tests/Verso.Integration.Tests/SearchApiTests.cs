@@ -169,6 +169,9 @@ public class SearchApiTests(PostgresDatabase database) : ApiTestBase(database)
     [InlineData("sort=Title&dir=Desc", "The Hobbit", "The Dispossessed", "Dune", "Beowulf", "A Wizard of Earthsea")]
     // Sort names are derived from the last word: "Guin, Ursula K. Le" (newest added first), Herbert, Poet, Tolkien.
     [InlineData("sort=Author", "The Dispossessed", "A Wizard of Earthsea", "Dune", "Beowulf", "The Hobbit")]
+    // First tag by name: Classics (Hobbit), Fantasy (Earthsea), Science Fiction (Dune, Dispossessed: newest added first); untagged last.
+    [InlineData("sort=Tag", "The Hobbit", "A Wizard of Earthsea", "Dune", "The Dispossessed", "Beowulf")]
+    [InlineData("sort=Tag&dir=Desc", "Dune", "The Dispossessed", "A Wizard of Earthsea", "The Hobbit", "Beowulf")]
     [InlineData("sort=PublicationYear", "The Dispossessed", "A Wizard of Earthsea", "Dune", "The Hobbit", "Beowulf")] // no year last
     [InlineData("sort=PublicationYear&dir=Asc", "The Hobbit", "Dune", "A Wizard of Earthsea", "The Dispossessed", "Beowulf")]
     [InlineData("sort=PageCount", "Dune", "The Dispossessed", "The Hobbit", "A Wizard of Earthsea", "Beowulf")]

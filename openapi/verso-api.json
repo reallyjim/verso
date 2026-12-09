@@ -2193,6 +2193,7 @@
           "Relevance",
           "Title",
           "Author",
+          "Tag",
           "PublicationYear",
           "DateAdded",
           "DateAcquired",

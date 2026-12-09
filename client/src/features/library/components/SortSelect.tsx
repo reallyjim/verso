@@ -8,6 +8,7 @@ const directionLabels: Record<CopySort, Record<SortDirection, string>> = {
   Relevance: { Desc: '', Asc: '' },
   Title: { Asc: 'A to Z', Desc: 'Z to A' },
   Author: { Asc: 'A to Z', Desc: 'Z to A' },
+  Tag: { Asc: 'A to Z', Desc: 'Z to A' },
   PublicationYear: { Desc: 'newest first', Asc: 'oldest first' },
   DateAdded: { Desc: 'newest first', Asc: 'oldest first' },
   DateAcquired: { Desc: 'newest first', Asc: 'oldest first' },

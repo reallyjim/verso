@@ -59,6 +59,7 @@ export const sortLabels: Record<CopySort, string> = {
   Relevance: 'Best match',
   Title: 'Title',
   Author: 'Author',
+  Tag: 'Tag',
   PublicationYear: 'Publication year',
   DateAdded: 'Date added',
   DateAcquired: 'Date acquired',
