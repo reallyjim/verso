@@ -90,6 +90,7 @@ Experienced C#/.NET developer, solo maintainer, **new to React**. Favor boring, 
 3. If a requirement is ambiguous, pick the simplest option consistent with docs/SPEC.md, note the assumption in the summary, and keep going rather than stopping, unless the choice is hard to reverse (schema, auth model, public routes, API shape).
 4. Keep `README.md` current with setup, local development (Postgres from Compose, `dotnet watch`, Vite dev server), `docker compose up`, environment variables, regenerating the API client, running tests, and backup/restore commands.
 5. At the start of the UI work, propose the app shell choice (free Vite-based shadcn dashboard template or shadcn sidebar blocks) with a one-paragraph rationale before building.
+6. When changes are made to the features of the application, ensure that the spec.md file is kept up to date with the request.
 
 ## Out of scope for v1 (do not build)
 Multi-library UI, sharing and roles beyond Admin/Member, per-library edition overrides, external sign-in, email delivery, row-level security, rate limiting, series, loan tracking, wishlist, camera-based barcode scanning and PWA, import, cloud storage, purchased templates or blocks.
