@@ -71,6 +71,18 @@ public sealed class Edition
 
     public Guid? CoverImageId { get; private set; }
 
+    /// <summary>
+    /// Where the cover lookup stands. Independent of <see cref="CoverImageId"/>: a refresh of an existing
+    /// cover is <see cref="Catalog.CoverStatus.Pending"/> while the old cover stays in place.
+    /// </summary>
+    public CoverStatus CoverStatus { get; private set; }
+
+    /// <summary>The step of the cover chain that supplied <see cref="CoverImageId"/>; null for covers from before the chain.</summary>
+    public CoverSource? CoverSource { get; private set; }
+
+    /// <summary>When the cover chain last ran to the end (found a cover or found none).</summary>
+    public DateTimeOffset? CoverCheckedAt { get; private set; }
+
     public EditionSource Source { get; private set; }
 
     /// <summary>The provider's identifier for this edition, e.g. an Open Library edition key.</summary>
@@ -86,7 +98,11 @@ public sealed class Edition
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>Concurrency token (Postgres xmin). A stale update fails instead of overwriting newer data.</summary>
+    /// <summary>
+    /// Concurrency token. A stale update fails instead of overwriting newer data. It counts edits of the
+    /// bibliographic data only: the cover worker finishes a lookup seconds after an edition is created, and
+    /// that must not make the user's own, already loaded, edit form stale.
+    /// </summary>
     public uint Version { get; private set; }
 
     public static Edition Create(
@@ -110,6 +126,18 @@ public sealed class Edition
         };
         edition.SetIsbn(isbn);
         edition.Apply(details, contributors, hasUnknownAuthor, now);
+
+        // A book we can look a cover up for starts Pending; one with no ISBN and no provider record skips the chain.
+        if (edition.CanLookUpCover)
+        {
+            edition.CoverStatus = CoverStatus.Pending;
+        }
+        else
+        {
+            edition.CoverStatus = CoverStatus.NotFound;
+            edition.CoverCheckedAt = now;
+        }
+
         return edition;
     }
 
@@ -125,7 +153,27 @@ public sealed class Edition
         Isbn10 = isbn?.Isbn10;
     }
 
-    public void SetCover(Guid? coverImageId) => CoverImageId = coverImageId;
+    /// <summary>Whether the cover chain has anything to go on: an ISBN, or the provider's own record.</summary>
+    public bool CanLookUpCover => Isbn13 is not null || (Source != EditionSource.Manual && SourceKey is not null);
+
+    /// <summary>Queues the edition for a run of the cover chain (a refresh, or "find missing covers").</summary>
+    public void RequestCoverLookup() => CoverStatus = CoverStatus.Pending;
+
+    /// <summary>The chain found a cover. The caller deletes the stored file it replaces, if any.</summary>
+    public void SetCover(Guid coverImageId, CoverSource source, DateTimeOffset now)
+    {
+        CoverImageId = coverImageId;
+        CoverSource = source;
+        CoverStatus = CoverStatus.Found;
+        CoverCheckedAt = now;
+    }
+
+    /// <summary>The chain ran to the end without finding a cover that beats the current one (or any cover at all).</summary>
+    public void FinishCoverLookup(DateTimeOffset now)
+    {
+        CoverStatus = CoverImageId is null ? CoverStatus.NotFound : CoverStatus.Found;
+        CoverCheckedAt = now;
+    }
 
     private void Apply(EditionDetails details, IReadOnlyList<Contribution> contributors, bool hasUnknownAuthor, DateTimeOffset now)
     {
@@ -166,6 +214,7 @@ public sealed class Edition
         HasUnknownAuthor = hasUnknownAuthor;
         SetContributors(contributors);
         UpdatedAt = now;
+        Version++;
     }
 
     private void SetContributors(IReadOnlyList<Contribution> contributors)

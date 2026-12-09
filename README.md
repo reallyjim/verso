@@ -28,19 +28,42 @@ a required one is absent. `.env` is git-ignored.
 | `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD` | First run | Bootstrap admin |
 | `APP_BASE_URL` | Yes | Used to build invitation links |
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
-| `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
+| `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider and its step in the cover chain |
+| `LIBRARYTHING_DEV_KEY` | No | Enables the LibraryThing step in the cover chain (free developer key) |
 | `OPENLIBRARY_BASE_URL` | No | Replaces `https://openlibrary.org/`; only for pointing end-to-end tests at a stub server |
 | `OPENLIBRARY_COVERS_BASE_URL` | No | Replaces `https://covers.openlibrary.org/`; likewise only for end-to-end tests |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
 
 ## Covers
-When a lookup adds a book to the catalog, its cover is downloaded once from the provider (Open Library, or
-Google Books). On a book's page you can add your own photo of your copy, for example the signed title page;
-it is shown instead of the cover. Every picture is decoded and saved again as a plain JPEG (at most 1200
-pixels on its longer side), which drops metadata such as a phone's GPS position; uploads must be JPEG, PNG
-or WebP and at most 5 MB. Files live in `COVERS_PATH` (the `covers` volume in Docker Compose) under opaque
-IDs, and are served at `/api/covers/{id}` to signed-in users. Image handling uses
-[SkiaSharp](https://github.com/mono/SkiaSharp) (MIT).
+A cover is looked up in the background, so adding a book never waits for it: the book appears at once with a
+generated placeholder (its title and author on a theme color), and the cover swaps in a few seconds later.
+The lookup is a chain of free sources, tried in this order until one has a picture of at least 100 pixels:
+
+1. Open Library by cover ID, 2. Open Library by edition key (OLID), 3. Open Library by ISBN,
+4. Google Books (only with `GOOGLE_BOOKS_API_KEY`), 5. another edition of the same work on Open Library
+(labelled "Cover from another edition"), 6. LibraryThing (only with `LIBRARYTHING_DEV_KEY`; its status is
+unverified, so check it works before relying on it). No paid source is used. The order is set in one place,
+`BookProviderRegistration.AddCoverChain`; a paid source later is one more `ICoverProvider` there.
+
+One worker looks at one book at a time, with at least 500 ms between external requests (Open Library asks
+clients not to crawl its cover API), and every restart queues the books still waiting. A book no source has a
+cover for is not tried again for 7 days. On a book's page, **Refresh cover** looks again (only a better
+source replaces an existing cover), and the library page's menu has **Find missing covers** for every book
+without one. If a source is down rather than lacking the cover, the book keeps waiting instead of being marked
+as having none. Covers are downloaded once, only over `https` from the sources' own hosts (Open Library and
+the archive.org servers it redirects to, Google Books, LibraryThing; at most 3 redirects, never a private
+or local address), and checked by decoding them.
+
+On a book's page you can add your own photo of your copy, for example the signed title page; it is shown
+instead of the cover. Every picture is decoded and saved again as a plain JPEG (at most 1200 pixels on its
+longer side), which drops metadata such as a phone's GPS position; uploads must be JPEG, PNG or WebP, at
+most 5 MB and at least 100 pixels on each side. Files live in `COVERS_PATH` (the `covers` volume in Docker
+Compose) under opaque IDs, and are served at `/api/covers/{id}` to signed-in users. Image handling uses
+[SkiaSharp](https://github.com/mono/SkiaSharp) (MIT). The app's footer credits Open Library (and Google
+Books when configured), as Open Library asks.
+
+Books added before the cover chain existed that have no cover are looked up on the first start after
+updating.
 
 ## Bulk add and scanner setup
 `/books/bulk` (**Bulk add** in the sidebar) builds a queue from a handheld barcode scanner, typed ISBNs or a

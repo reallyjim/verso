@@ -41,6 +41,11 @@ public static class ApplicationRegistration
         services.AddScoped<GetCover>();
         services.AddScoped<SetCopyCover>();
         services.AddScoped<RemoveCopyCover>();
+        services.AddScoped<CoverResolver>();
+        services.AddScoped<ResolveEditionCover>();
+        services.AddScoped<RefreshEditionCover>();
+        services.AddScoped<FindMissingCovers>();
+        services.AddScoped<RequeuePendingCovers>();
 
         services.AddSingleton<LookupMissCache>();
         services.AddScoped<LookupIsbn>();

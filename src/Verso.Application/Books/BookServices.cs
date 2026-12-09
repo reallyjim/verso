@@ -178,7 +178,7 @@ internal static class BookMapping
         e.Id, e.Version, e.Isbn13, e.Isbn10, e.Title, e.Subtitle, e.EditionStatement,
         e.Contributors.OrderBy(c => c.Position).Select(c => new ContributorDto(c.Person.Name, c.Role)).ToList(),
         e.HasUnknownAuthor, e.Publisher, e.PublicationYear, e.PageCount, e.Language, e.Description, e.Format, e.Source,
-        e.CoverImageId);
+        e.CoverImageId, e.CoverStatus, e.CoverSource);
 
     public static CopyDto ToDto(this Copy c, Edition edition, IEnumerable<string> tagNames) => new(
         c.Id, c.Version, edition.ToDto(), c.Condition, c.Location, c.IsSigned, c.SignedNotes, c.IsFirstEdition,

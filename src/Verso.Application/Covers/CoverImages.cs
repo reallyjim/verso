@@ -2,31 +2,9 @@ using Verso.Application.Common;
 
 namespace Verso.Application.Covers;
 
-/// <summary>Turns a downloaded or uploaded picture into a stored cover and returns its new opaque ID.</summary>
-public sealed class CoverImages(IImageProcessor images, ICoverStorage storage, ICoverDownloader downloader)
+/// <summary>Turns an uploaded picture into a stored cover and returns its new opaque ID.</summary>
+public sealed class CoverImages(IImageProcessor images, ICoverStorage storage)
 {
-    /// <summary>
-    /// Downloads, checks and stores a provider's cover. Never fails the caller: a missing or broken cover just
-    /// means the book shows the placeholder, so a lookup still succeeds (docs/SPEC.md 8.4 and 10).
-    /// </summary>
-    public async Task<Guid?> TryStoreDownloadAsync(Uri url, CancellationToken cancellationToken)
-    {
-        var data = await downloader.DownloadAsync(url, cancellationToken);
-        if (data is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return await StoreAsync(data, cancellationToken);
-        }
-        catch (InvalidImageException)
-        {
-            return null; // e.g. a provider's "no cover" placeholder in an odd format
-        }
-    }
-
     /// <summary>Checks and stores an uploaded picture. Throws a validation error on the "file" field if it is not a usable image.</summary>
     public async Task<Guid> StoreUploadAsync(byte[] data, CancellationToken cancellationToken)
     {

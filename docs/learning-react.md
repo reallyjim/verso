@@ -473,3 +473,41 @@ one does not carry over. The clipboard API needs HTTPS or localhost (`window.isS
 the button selects the text for the user to copy.
 - Docs: https://react.dev/learn/preserving-and-resetting-state#option-2-resetting-state-with-a-key, https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText
 - Examples: `client/src/routes/AdminInvitationsPage.tsx`, `client/src/features/admin/components/InviteLink.tsx`
+
+## Cover lookup in the background (docs/SPEC.md 10.3)
+
+### Polling with `refetchInterval`
+A new book's cover arrives a few seconds after the book does, so a query that shows it asks again while the
+cover is pending. `refetchInterval` accepts a function that receives the query and returns a number of
+milliseconds or `false`; TanStack Query calls it after every answer, so the decision comes from the data just
+received and polling stops by itself when the status leaves `Pending`. It is the React-side equivalent of a
+timer in a `BackgroundService`, without writing the timer, and no `useEffect` is involved. The 30-second cap
+counts answers (`query.state.dataUpdateCount`); `restartCoverPolling` resets that counter for "Refresh
+cover" and "Find missing covers".
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults,
+  https://tanstack.com/query/latest/docs/framework/react/reference/useQuery (`refetchInterval`)
+- Examples: `client/src/features/books/cover-polling.ts`, `client/src/features/books/hooks/useCopies.ts`,
+  `client/src/features/lookup/hooks/useIsbnLookup.ts`
+
+### One query's cache entry shared by two screens
+The single-book lookup and the bulk-add queue use the same query key, so both polling rules live in the same
+cached query: whichever screen is mounted decides. Query functions in `useQueries` get their option types
+from the call, so the shared `refetchInterval` callback is given an explicit `Query<IsbnLookupResult>`
+parameter type.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/reference/useQueries
+- Examples: `client/src/features/bulk-add/hooks/useQueueLookups.ts`, `client/src/features/lookup/hooks/useIsbnLookup.ts`
+
+### A component made from data, not images: `CoverPlaceholder`
+The placeholder is drawn on every render from the title (a hash picks one of five theme colors), so nothing is
+stored or downloaded. Its text sizes use container query units (`cqw`, a percentage of the surrounding
+box's width), so one component works as a 48px thumbnail and a 160px detail cover. The colors are CSS
+variables from the theme (`color-mix` of `--chart-N` into `--muted`), so dark mode and later restyling apply.
+- Docs: https://tailwindcss.com/docs/responsive-design#container-queries,
+  https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color-mix
+- Example: `client/src/components/shared/CoverPlaceholder.tsx`
+
+### A dropdown menu with an action: `LibraryMenu`
+shadcn's `DropdownMenu` (Radix) is a menu button with keyboard support built in. An item's `onSelect` runs the
+mutation; the result (how many covers were queued) goes to a toast from the mutation's own `onSuccess`.
+- Docs: https://ui.shadcn.com/docs/components/dropdown-menu
+- Example: `client/src/features/library/components/LibraryMenu.tsx`

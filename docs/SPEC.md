@@ -39,7 +39,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 | Authors / genre | An edition has multiple ordered authors. A single "genre" field is replaced by free-form tags. Series is deferred. |
 | Lookup providers | Open Library is primary (no key needed). Google Books is an optional fallback (key optional). |
 | Optional extras | Reading status, personal rating and purchase price are kept as optional fields. |
-| Cover images | Downloaded and cached locally, with support for user-uploaded photos. |
+| Cover images | Resolved through a free fallback chain (Open Library by cover ID, OLID and ISBN; Google Books; another edition of the same work; optional LibraryThing), downloaded and cached locally, with a generated placeholder and user-uploaded photos as the last resorts. No paid source in v1 (section 10). |
 | Search | Case-insensitive text search with filters. No boolean or wildcard query syntax. |
 | Hosting of SPA | The compiled SPA is served by the ASP.NET Core app (same origin), not a separate web server. |
 
@@ -52,7 +52,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Bulk add by handheld barcode scanner, typed ISBNs or a pasted list (section 8.5)
 - Signed, first-edition and rare/collectible flags, plus custom tags
 - Search, filter and sort, with state kept in the URL
-- Cover caching and photo upload
+- Cover lookup through a free fallback chain, local caching, a generated placeholder, and photo upload (section 10)
 - JSON and CSV export
 - Docker Compose deployment
 
@@ -65,6 +65,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Series, loan tracking, wishlist, camera-based barcode scanning (needs HTTPS; see 8.6), installable PWA, cloud object storage
 - Rate limiting and per-user quotas
 - Purchased UI blocks or templates (see section 12.5)
+- Paid cover or metadata sources (for example ISBNdb or Bowker); the cover chain is built so one can be added later as another `ICoverProvider` (section 10.2)
 
 ## 4. Solution Structure
 
@@ -110,6 +111,8 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `Description` (work-level synopsis)
 - `Format` (Hardcover, Paperback, MassMarketPaperback, Ebook, Audiobook)
 - `CoverImageId` (nullable; see section 10)
+- `CoverStatus` (Pending, Found, NotFound), `CoverSource` (nullable: OpenLibraryCoverId, OpenLibraryOlid, OpenLibraryIsbn, GoogleBooks, OtherEdition, LibraryThing), `CoverCheckedAt` (nullable timestamp of the last full run of the cover chain)
+- `Version`, the concurrency token. Unlike on `Copy` it is an explicit counter raised only when the bibliographic data is edited, not Postgres `xmin`: the cover worker updates the cover fields seconds after an edition is created, and that must not make the user's already loaded edit form stale (a 409).
 - `Source` (OpenLibrary, GoogleBooks, Manual), `SourceKey`, `FetchedAt`
 - `Subjects`: raw provider subjects, kept for reference and tag suggestions
 
@@ -179,7 +182,7 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 1. Normalize and validate the input with the `Isbn` value object. Reject invalid input with a clear validation error.
 2. Look for an `Edition` with that ISBN-13 in the local catalog. If found, return it immediately with no external calls.
 3. Otherwise call the primary provider (Open Library). If it returns nothing usable, call the fallback (Google Books) when a key is configured.
-4. Merge provider results into an `Edition`, save it to the shared catalog, and return it.
+4. Merge provider results into an `Edition`, save it to the shared catalog with `CoverStatus = Pending`, queue cover resolution (section 10.3), and return the edition immediately. The cover never delays the lookup response.
 5. The UI shows the result as a preview. The user confirms, optionally edits, and saves it as a new Copy. Fields filled from a provider are visibly marked.
 6. Provider failures (timeout, 5xx) never block manual entry. The user sees "Couldn't reach the book database. You can enter details manually" and the form opens empty with the ISBN prefilled.
 
@@ -187,7 +190,7 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - Edition: `GET https://openlibrary.org/isbn/{isbn}.json`, or `GET https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data` for a flattened record that includes resolved author names. Either is acceptable; use whichever gives the cleanest mapping, behind the `IBookMetadataProvider` interface.
 - Description: follow the edition's work key (`/works/{id}.json`) to read `description`, which may be a string or an object with a `value` property. The edition record does not carry a real synopsis.
 - Authors: resolve author keys (`/authors/{id}.json`) when the flattened endpoint is not used.
-- Cover: `https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false`, so a missing cover returns 404 instead of a placeholder.
+- Cover: handled by the cover chain (section 10.1). Prefer the `covers` array and the OLID from the edition record over the ISBN, because Open Library rate-limits cover access by identifiers other than cover ID and OLID. Always request with `?default=false` so a missing cover returns 404 and not a blank image.
 - Send a descriptive `User-Agent` including a contact address, taken from `OPENLIBRARY_USER_AGENT`.
 - Field mapping: title → Title; subtitle → Subtitle; authors → Authors; publishers[0] → Publisher; publish_date → PublicationYear (extract the four-digit year); number_of_pages → PageCount; works description → Description; subjects → Subjects (not auto-applied as tags).
 
@@ -195,12 +198,14 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - `GET https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}&key={GOOGLE_BOOKS_API_KEY}`
 - Used only when Open Library returns no result or a result missing a title or author. If no key is configured, the fallback is skipped silently.
 - Map `volumeInfo` fields to the same Edition shape. Providers must be interchangeable behind one interface.
+- When `GOOGLE_BOOKS_API_KEY` is configured, the same client also serves the Google Books step of the cover chain (section 10.1).
 
 ### 8.4 Resilience
 - 5-second timeout per provider call, one retry with backoff on transient errors, and a circuit breaker so an outage doesn't slow every request (`Microsoft.Extensions.Http.Resilience` or Polly).
 - Handle missing and partial data. A partial result is still useful.
 - Cache negative results (ISBN not found) for 24 hours to avoid hammering providers.
 - No per-user rate limiting in v1. A single shared key per provider.
+- The same timeout, retry and circuit-breaker policy applies to cover providers and cover downloads. Each provider uses its own named HTTP client, so one provider's outage does not open another's breaker.
 
 ### 8.5 Bulk add and handheld scanner entry
 
@@ -232,7 +237,7 @@ A panel sets defaults applied to every copy created from the session: location, 
 
 #### 8.5.5 Feedback while scanning
 The user's eyes are on the book, not the screen, so feedback is audible and large:
-- A prominent "last scan" panel shows the cover thumbnail, title and status of the most recent entry.
+- A prominent "last scan" panel shows the cover thumbnail (or the placeholder until the cover arrives), title and status of the most recent entry. A row is "Found" as soon as the metadata arrives; it never waits for the cover.
 - Distinct short tones for success, already owned, and not found or invalid, generated with the Web Audio API (no audio files). A mute toggle is remembered in the browser.
 - Counters show scanned, found, and needing attention.
 
@@ -264,12 +269,59 @@ Live camera scanning in the browser requires a secure context (HTTPS, or `localh
 
 ## 10. Cover Images
 
-- On creating or refreshing an edition, download the provider's cover image once, store it through `ICoverStorage`, and reference it by `CoverImageId`.
-- v1 stores files on a mounted volume (`COVERS_PATH`), served by the API at `/api/covers/{id}` using the opaque ID, not the ISBN, with long-lived cache headers.
-- Validate downloads and uploads: image content types only (JPEG, PNG, WebP), size limit 5 MB, and verify the content actually decodes as an image. Re-encode or strip metadata on upload.
-- Users can upload their own photo for a Copy (for example, the signed page), stored the same way and linked through `UserCoverImageId`.
-- Fall back to a generic placeholder when no cover exists.
-- `ICoverStorage` is an interface so a cloud object-storage implementation can replace the volume later.
+Not every book has a cover in every source, so cover lookup is a **fallback chain of free sources**, followed by local last resorts. No paid source is used in v1.
+
+### 10.1 The chain
+
+The resolver tries each step in order and stops at the first image that passes validation (10.5). A step is skipped when its prerequisite is missing (no key, no identifier).
+
+| # | Source | How | Notes |
+|---|---|---|---|
+| 1 | Open Library, by cover ID | `https://covers.openlibrary.org/b/id/{coverId}-L.jpg?default=false`, using the first positive ID in the edition record's `covers` array | Ignore zero or negative IDs. Access by cover ID is not rate-limited like ISBN access. |
+| 2 | Open Library, by OLID | `https://covers.openlibrary.org/b/olid/{olid}-L.jpg?default=false`, using the edition's OLID (`SourceKey`) | Same note as step 1. |
+| 3 | Open Library, by ISBN | `/b/isbn/{isbn13}-L.jpg?default=false`, then the ISBN-10 form if the edition has one | At most two requests. Open Library rate-limits access by identifiers other than cover ID and OLID, so this comes after steps 1 and 2. |
+| 4 | Google Books | The volume found with `q=isbn:{isbn13}`; take the largest size present in `volumeInfo.imageLinks` (extraLarge, large, medium, small, thumbnail, smallThumbnail), upgraded to `https` | Only when `GOOGLE_BOOKS_API_KEY` is set. Often a small image. Remove any page-curl parameter (`edge=curl`) from the URL; verify this when implementing. |
+| 5 | Another edition of the same work | Open Library `/works/{workId}/editions.json` (one request, up to 50 editions); take the first edition with a positive cover ID, preferring the same language and format | Sets `CoverSource = OtherEdition`. The UI labels it "Cover from another edition". |
+| 6 | LibraryThing | `https://covers.librarything.com/devkey/{key}/large/isbn/{isbn}` | Optional; only when `LIBRARYTHING_DEV_KEY` is set. Free, but its current status is unverified: treat the 1×1 transparent image it returns for a missing cover as a miss, respect its daily limit, and confirm it still works before relying on it. |
+
+If every step misses, the edition has no stored cover and the SPA shows a **generated placeholder** (10.6). A **user photo** on a Copy (10.6) always overrides everything above for that copy.
+
+### 10.2 Provider abstraction
+
+- `ICoverProvider` (defined in Application, implemented in Infrastructure): `Name`, `Source` (the `CoverSource` the step supplies, which also tells the resolver which steps rank before a given source) and `FindAsync(CoverQuery, CancellationToken)`, returning a `CoverCandidate?`. A step throws `BookProviderUnavailableException` when its source cannot be reached, so "no cover there" is never confused with "could not ask". `CoverQuery` carries `Isbn13`, `Isbn10`, the Open Library OLID, cover IDs and work key, language, and format. `CoverCandidate` carries the downloaded image bytes (already size-capped), the content type and the `CoverSource`.
+- A `CoverResolver` application service runs the providers in order. The order is defined in one place in code (the dependency-injection registration), not in environment variables.
+- Adding a paid source later means implementing `ICoverProvider` and adding it to that list. Nothing else changes.
+- The Open Library identifiers (cover IDs, work key) come from the provider record. A refresh (10.4) re-reads that record through the edition's `SourceKey`, so nothing extra is persisted beyond the fields in section 5.1.
+
+### 10.3 When it runs
+
+- **Asynchronously.** When an edition is saved with an ISBN (lookup, or a manual edition), it is saved with `CoverStatus = Pending` and queued on an in-process queue (`System.Threading.Channels` with a `BackgroundService`). The lookup response does not wait for it. A manual edition with no ISBN and no provider record skips the chain and is saved as `NotFound`.
+- **Gently.** One worker handles one edition at a time, with at least 500 ms between external requests. Scanning a whole shelf must not hammer Open Library, which asks clients not to crawl its cover API.
+- **Outcome.** On success the image is stored through `ICoverStorage`, and `CoverImageId`, `CoverSource`, `CoverStatus = Found` and `CoverCheckedAt` are set. If every step misses, `CoverStatus = NotFound` and `CoverCheckedAt` is set. If no step found a cover but one could not be reached (an outage, a rate limit, an open circuit breaker), the edition stays `Pending` instead: an outage is not "no cover", and a restart or "Find missing covers" tries again. On startup the service re-queues any edition still `Pending`, so a restart never strands one.
+- **Client.** Edition responses include `coverStatus`. While it is `Pending`, the edition query refetches every 2 seconds for up to 30 seconds (`refetchInterval` in TanStack Query). The lookup preview, bulk-add rows and the library grid show the placeholder until the cover arrives, then swap it in.
+
+### 10.4 Retrying
+
+- An edition marked `NotFound` is not retried automatically for 7 days.
+- **Refresh cover** (copy detail) is offered when the edition has no cover or only an `OtherEdition` cover. It sets the edition back to `Pending` and queues it (`POST /api/editions/{id}/cover/refresh`). An existing cover is replaced only by one from a different, better step; if nothing better is found, the current cover stays.
+- **Find missing covers** (library page menu) queues every edition in the current library that is `NotFound` for more than 7 days or still `Pending` (`POST /api/covers/find-missing`, which returns the number queued). It never touches an edition that already has a cover.
+
+### 10.5 Validation, storage and safety
+
+- Accept image content types only (JPEG, PNG, WebP), a size limit of 5 MB enforced while streaming, and content that actually decodes as an image. Reject any image smaller than 100 px on either side; this also rejects the 1×1 placeholder images some services return. Strip metadata and re-encode.
+- Cover URLs come from third-party data and must not be trusted. Fetch only over `https` from an allowlist of hosts: Open Library (including its redirects to archive.org storage hosts), Google Books and Google image hosts, and LibraryThing. Check every redirect hop against the allowlist, follow at most 3 redirects, and never connect to private, loopback or link-local addresses.
+- Download once and serve from your own storage. Do not hotlink. Files are stored through `ICoverStorage` under an opaque ID in `COVERS_PATH` and served at `/api/covers/{id}` with long-lived cache headers.
+- Attribution: Open Library asks for a courtesy link back. The footer says "Book data and covers from Open Library" with a link, and adds Google Books when that provider is configured (the SPA reads that from `GET /api/about`).
+
+### 10.6 User photos and the placeholder
+
+- A user can upload their own photo for a Copy (for example, the signed page). It is validated and stored the same way and linked through `UserCoverImageId`. It takes priority over the edition cover for that copy.
+- The placeholder is a `CoverPlaceholder` component in `components/shared`. It draws the title and author on a colour derived from a hash of the title (theme-aware, correct book aspect ratio). Nothing is stored for it.
+- The copy detail page shows a caption "Cover: {source}" and a "Cover from another edition" badge when the source is `OtherEdition`. Library cards show only a small icon for that case.
+
+### 10.7 Storage interface
+
+`ICoverStorage` is an interface so a cloud object-storage implementation can replace the volume later.
 
 ## 11. API Design
 
@@ -289,9 +341,10 @@ Live camera scanning in the browser requires a secure context (HTTPS, or `localh
 | Copies | `GET /api/copies` (search, filters, sort, paging), `GET /api/copies/{id}`, `POST /api/copies`, `POST /api/copies/batch` (up to 100 items, per-item results), `PUT /api/copies/{id}`, `DELETE /api/copies/{id}` |
 | Editions | `GET /api/editions/{id}`, `POST /api/editions` (manual), `PUT /api/editions/{id}` |
 | Lookup | `POST /api/lookup/isbn` (body: `{ isbn }`; returns an edition preview and whether the library already owns it) |
+| About | `GET /api/about` (which optional data sources are configured, for the footer's attribution) |
 | Facets | `GET /api/facets` (authors, tags, locations, formats for filter controls) |
 | Tags | `GET /api/tags` |
-| Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover` |
+| Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
 | Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
@@ -321,7 +374,7 @@ client/
 │   │   └── <feature>/       #   components/, hooks/ (query + mutation hooks), schemas.ts
 │   ├── components/
 │   │   ├── ui/              # shadcn/ui components (added with the shadcn CLI; owned by the repo)
-│   │   └── shared/          # App-specific reusable components (BookCard, FlagBadge, ConfirmDialog)
+│   │   └── shared/          # App-specific reusable components (BookCard, CoverPlaceholder, FlagBadge, ConfirmDialog)
 │   ├── api/
 │   │   ├── generated/       # Generated client. Never edited by hand
 │   │   └── client.ts        # Fetch wrapper: base URL, anti-forgery header, 401 handling
@@ -392,7 +445,8 @@ Loaded locally with DotNetEnv and passed through `env_file` in Docker Compose. `
 | `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD` | First run | Bootstrap admin |
 | `APP_BASE_URL` | Yes | Used to build invitation links |
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
-| `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback provider |
+| `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback metadata provider and the Google Books cover step |
+| `LIBRARYTHING_DEV_KEY` | No | Enables the optional LibraryThing cover step (free developer key) |
 | `COVERS_PATH` | No | Cover storage directory (default `/data/covers`) |
 
 Secrets are never logged and never committed. The app fails fast at startup with a clear message when a required variable is missing.
@@ -424,19 +478,19 @@ Secrets are never logged and never committed. The app fails fast at startup with
 
 **Backend**
 - *Domain tests:* `Isbn` parsing and checksum, invariants (signed notes, year ranges), tag normalization.
-- *Application tests:* lookup flow (catalog hit, primary success, fallback used, both fail), invitation lifecycle (create, accept, expire, revoke, single-use), with providers faked.
-- *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs.
+- *Application tests:* lookup flow (catalog hit, primary success, fallback used, both fail), invitation lifecycle (create, accept, expire, revoke, single-use), with providers faked. Cover resolution: steps run in order, the first valid image wins, a step is skipped when its key or identifier is missing, undersized or 1×1 images count as a miss, `OtherEdition` is flagged, `NotFound` is not retried within 7 days, and editions left `Pending` are re-queued on startup.
+- *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs. That includes cover downloads: tests cover a redirect to a disallowed host, an oversized body, a non-image response, and a private-address URL.
 - *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies.
 
 **Frontend**
-- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, 401 handling.
+- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, 401 handling.
 - *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
 
 ## 18. Acceptance Criteria (v1)
 
 1. On a fresh `docker compose up`, the app starts, migrates the database, creates the admin from environment variables, and serves the SPA at the root URL.
 2. The admin can log in, create an invitation, and a second account can be created only via that link; an expired, revoked or reused link is rejected.
-3. Entering a valid ISBN returns a prefilled preview (title, authors, publisher, year, pages, description, cover) in under 5 seconds when a provider has it, and the user can save it as a copy.
+3. Entering a valid ISBN returns a prefilled preview (title, authors, publisher, year, pages, description) in under 5 seconds when a provider has it, with the cover appearing in the preview shortly afterwards (section 10.3), and the user can save it as a copy.
 4. When both providers fail, the user can still add the book manually.
 5. Looking up an ISBN already in the catalog makes no external calls.
 6. A copy can be marked signed with an optional context note; signed books show a badge and can be filtered.
@@ -455,6 +509,13 @@ Secrets are never logged and never committed. The app fails fast at startup with
 19. A scan that includes the 5-digit price add-on (18 digits) resolves to the same ISBN-13 as one without it, and non-book barcodes are rejected with a clear message.
 20. Scanning the same book twice a few seconds apart sets quantity to 2; saving creates two separate copies. Scanning twice within one second adds only one.
 21. Refreshing the page mid-session restores the queue and session defaults; saving applies the defaults to every created copy and reports per-item results.
+22. When Open Library has no cover for an ISBN but a later step in the chain does, the edition gets that cover and its source is shown on the copy detail page.
+23. A cover taken from a different edition of the same work carries the "Cover from another edition" label and can be replaced by a user photo or a later refresh.
+24. A 1×1 image, or any image under 100 px on a side, is never stored as a cover.
+25. When no source has a cover, cards show the generated placeholder. The edition is not retried automatically for 7 days, and "Find missing covers" or "Refresh cover" retries it on demand.
+26. Scanning a shelf of books never delays a row becoming "Found", and the cover worker spaces external requests at least 500 ms apart.
+27. The cover chain never calls a paid service, and skips any step whose key is not configured.
+28. A cover URL that redirects to a host outside the allowlist, or to a private address, is rejected.
 
 ## 19. Learning Notes for the Developer (new to React)
 
@@ -497,3 +558,4 @@ You already know several languages, so the goal is the React mental model, not t
 - Currency handling beyond a single default currency.
 - Whether to add camera-based scanning (and an installable PWA) once the core works; it requires HTTPS (section 8.6).
 - A quick "Do I already own this?" scan mode for use in a bookstore, which would need phone access outside the home network.
+- Once the library is loaded, measure how many of your books each cover source finds, and decide whether a paid source (for example ISBNdb) is worth adding later (section 10.2).

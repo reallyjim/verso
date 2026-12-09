@@ -36,7 +36,12 @@ export function QueueItem({
   return (
     <article aria-label={name} className="flex gap-3 rounded-lg border p-3">
       {row.kind === 'isbn' && (
-        <BookCover coverId={edition?.coverImageId ?? null} title={name} className="w-12 shrink-0" />
+        <BookCover
+          coverId={edition?.coverImageId ?? null}
+          title={name}
+          author={edition?.authors.map((a) => a.name).join(', ')}
+          className="w-12 shrink-0"
+        />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">

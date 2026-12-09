@@ -125,6 +125,17 @@ internal sealed class FakeEditions : IEditionRepository
 
     public Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Edition>>(All.Where(e => ids.Contains(e.Id)).ToList());
+
+    public Task<IReadOnlyList<Guid>> ListPendingCoverIdsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(All.Where(e => e.CoverStatus == CoverStatus.Pending).Select(e => e.Id).ToList());
+
+    /// <summary>The editions the current library owns, given by the test (the fake has no libraries).</summary>
+    public HashSet<Guid> InLibrary { get; } = [];
+
+    public Task<IReadOnlyList<Edition>> ListWithMissingCoverInLibraryAsync(DateTimeOffset notFoundBefore, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Edition>>(All.Where(e => InLibrary.Contains(e.Id) && e.CoverImageId is null && e.CanLookUpCover
+            && (e.CoverStatus == CoverStatus.Pending
+                || (e.CoverStatus == CoverStatus.NotFound && e.CoverCheckedAt < notFoundBefore))).ToList());
 }
 
 internal sealed class FakePeople : IPersonRepository
@@ -204,15 +215,36 @@ internal sealed class FakeImageProcessor : IImageProcessor
         data is [(byte)'I', (byte)'M', (byte)'G', ..] ? "JPEG"u8.ToArray() : throw new InvalidImageException("Not a picture.");
 }
 
-internal sealed class FakeCoverDownloader : ICoverDownloader
+internal sealed class FakeCoverQueue : ICoverQueue
 {
-    public Dictionary<Uri, byte[]> Images { get; } = [];
+    public List<Guid> Queued { get; } = [];
 
-    public List<Uri> Requested { get; } = [];
+    public void Enqueue(Guid editionId) => Queued.Add(editionId);
+}
 
-    public Task<byte[]?> DownloadAsync(Uri url, CancellationToken cancellationToken)
+/// <summary>A cover step that answers from a script and records that it was asked.</summary>
+internal sealed class FakeCoverProvider(CoverSource source, byte[]? image = null, bool unavailable = false) : ICoverProvider
+{
+    public string Name => source.ToString();
+
+    public CoverSource Source => source;
+
+    public int Calls { get; private set; }
+
+    public CoverQuery? LastQuery { get; private set; }
+
+    public Task<CoverCandidate?> FindAsync(CoverQuery query, CancellationToken cancellationToken)
     {
-        Requested.Add(url);
-        return Task.FromResult(Images.GetValueOrDefault(url));
+        Calls++;
+        LastQuery = query;
+        return unavailable
+            ? throw new BookProviderUnavailableException(Name)
+            : Task.FromResult(image is null ? null : new CoverCandidate(image, "image/jpeg", source));
     }
+}
+
+internal sealed class FakeCoverRecords(CoverRecord? record = null, bool unavailable = false) : ICoverRecordSource
+{
+    public Task<CoverRecord?> FindAsync(string olid, CancellationToken cancellationToken) =>
+        unavailable ? throw new BookProviderUnavailableException("Fake") : Task.FromResult(record);
 }

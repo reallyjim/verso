@@ -27,7 +27,7 @@ public sealed class GetCopy(ICopyRepository copies, IEditionRepository editions,
 
 public sealed class CreateCopy(
     ICopyRepository copies, IEditionRepository editions, ITagRepository tags, EditionWriter editionWriter,
-    TagResolver tagResolver, ICurrentLibrary currentLibrary, IUnitOfWork unitOfWork, TimeProvider time)
+    TagResolver tagResolver, ICurrentLibrary currentLibrary, ICoverQueue coverQueue, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<CopyDto> HandleAsync(CreateCopyCommand command, CancellationToken cancellationToken)
     {
@@ -61,6 +61,11 @@ public sealed class CreateCopy(
 
         // One SaveChanges: a new edition, its people, new tags and the copy are stored together or not at all.
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (command.EditionId is null)
+        {
+            CreateEdition.QueueCover(coverQueue, edition); // a new manual edition; a looked-up one was queued by the lookup
+        }
+
         return await GetCopy.ToDtoAsync(copy, editions, tags, cancellationToken);
     }
 }

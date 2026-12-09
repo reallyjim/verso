@@ -43,7 +43,7 @@ public sealed class LookupIsbn(
     ICopyRepository copies,
     IEnumerable<IBookMetadataProvider> providers,
     EditionWriter editionWriter,
-    CoverImages coverImages,
+    ICoverQueue coverQueue,
     LookupMissCache misses,
     IUnitOfWork unitOfWork,
     TimeProvider time)
@@ -97,13 +97,10 @@ public sealed class LookupIsbn(
         }
 
         var edition = await editionWriter.CreateFromProviderAsync(data, isbn, now, cancellationToken);
-        if (data.CoverUrl is { } coverUrl)
-        {
-            // Downloaded once, when the edition enters the catalog (docs/SPEC.md 10). No cover is no problem.
-            edition.SetCover(await coverImages.TryStoreDownloadAsync(coverUrl, cancellationToken));
-        }
-
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // The cover is looked up in the background (docs/SPEC.md 10.3): the answer never waits for it.
+        coverQueue.Enqueue(edition.Id);
         return await FoundAsync(edition, isbn, fromCatalog: false, cancellationToken);
     }
 

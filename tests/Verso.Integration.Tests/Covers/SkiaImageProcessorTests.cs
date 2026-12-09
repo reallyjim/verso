@@ -95,4 +95,11 @@ public sealed class SkiaImageProcessorTests
     {
         Assert.Throws<InvalidImageException>(() => _processor.ToCoverJpeg(TestImages.PngHeaderOnly(20_000, 20_000)));
     }
+
+    [Theory]
+    [InlineData(99, 300)]
+    [InlineData(300, 99)]
+    [InlineData(1, 1)] // the transparent "no cover" picture some services return
+    public void A_picture_under_100_pixels_on_a_side_is_refused(int width, int height) =>
+        Assert.Throws<InvalidImageException>(() => _processor.ToCoverJpeg(TestImages.Make(width, height, SKEncodedImageFormat.Png, transparent: true)));
 }

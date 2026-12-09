@@ -18,9 +18,6 @@ public sealed partial class GoogleBooksProvider(HttpClient http, BookProviderOpt
 {
     public const string ClientName = "GoogleBooks";
 
-    /// <summary>Where Google Books serves cover images.</summary>
-    public const string CoverHost = "books.google.com";
-
     public async Task<BookMetadata?> FindByIsbnAsync(Isbn isbn, CancellationToken cancellationToken)
     {
         if (options.GoogleBooksApiKey is null)
@@ -35,10 +32,7 @@ public sealed partial class GoogleBooksProvider(HttpClient http, BookProviderOpt
             return null;
         }
 
-        // Prefer the volume that lists this exact ISBN; the search can return near matches.
-        var items = document.RootElement.Array("items").ToList();
-        var item = items.FirstOrDefault(i => Identifiers(i).Contains(isbn.Isbn13))
-            is { ValueKind: JsonValueKind.Object } exact ? exact : items.FirstOrDefault();
+        var item = FindVolume(document, isbn.Isbn13);
         if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("volumeInfo", out var volume))
         {
             return null;
@@ -55,31 +49,15 @@ public sealed partial class GoogleBooksProvider(HttpClient http, BookProviderOpt
             PageCount: volume.Int("pageCount"),
             Language: volume.String("language"),
             Description: PlainText(volume.String("description")),
-            Subjects: volume.Strings("categories").ToList(),
-            CoverUrl: CoverUrl(volume));
+            Subjects: volume.Strings("categories").ToList());
     }
 
-    /// <summary>
-    /// The largest image link offered, over HTTPS (Google lists http:// links), without the page-curl effect
-    /// Google draws on thumbnails.
-    /// </summary>
-    private static Uri? CoverUrl(JsonElement volume)
+    /// <summary>The volume that lists this exact ISBN (a search can return near matches), else the first one.</summary>
+    internal static JsonElement FindVolume(JsonDocument document, string isbn13)
     {
-        if (!volume.TryGetProperty("imageLinks", out var links))
-        {
-            return null;
-        }
-
-        var link = new[] { "large", "medium", "small", "thumbnail", "smallThumbnail" }
-            .Select(size => links.String(size))
-            .FirstOrDefault(l => l is not null);
-        if (link is null || !Uri.TryCreate(link.Replace("&edge=curl", "", StringComparison.Ordinal), UriKind.Absolute, out var uri)
-            || uri.Host != CoverHost)
-        {
-            return null;
-        }
-
-        return new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+        var items = document.RootElement.Array("items").ToList();
+        return items.FirstOrDefault(i => Identifiers(i).Contains(isbn13))
+            is { ValueKind: JsonValueKind.Object } exact ? exact : items.FirstOrDefault();
     }
 
     private static IEnumerable<string?> Identifiers(JsonElement item) =>

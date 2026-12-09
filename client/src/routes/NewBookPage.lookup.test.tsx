@@ -128,4 +128,32 @@ describe('NewBookPage: add by ISBN', () => {
     expect(screen.getByLabelText('Look up by ISBN')).toHaveAttribute('aria-invalid', 'true')
     expect(asked).toEqual([])
   })
+
+  it('shows the placeholder in the preview while the cover is looked up, then the cover (docs/SPEC.md 10.3)', async () => {
+    let answers = 0
+    server.use(
+      signedInAs(member),
+      http.post('*/api/lookup/isbn', () => {
+        answers += 1
+        const edition =
+          answers === 1
+            ? {
+                ...hobbitLookup.edition,
+                coverImageId: null,
+                coverStatus: 'Pending' as const,
+                coverSource: null,
+              }
+            : hobbitLookup.edition
+        return HttpResponse.json({ ...hobbitLookup, edition })
+      }),
+    )
+    renderRoute('/books/new?isbn=9780261102217')
+
+    const preview = await screen.findByRole('region', { name: /The Hobbit/ })
+    expect(within(preview).queryByRole('img')).not.toBeInTheDocument() // the placeholder, which screen readers skip
+    expect(
+      await within(preview).findByRole('img', { name: 'Cover of The Hobbit' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(answers).toBe(2)
+  }, 10_000)
 })

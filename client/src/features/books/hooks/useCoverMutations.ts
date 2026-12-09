@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
+import { restartCoverPolling } from '@/features/books/cover-polling'
 import { copyKeys } from '@/features/books/hooks/book-keys'
 
 /** Uploads the user's own photo of a copy, shown instead of the edition's cover. */
@@ -30,5 +31,34 @@ export function useRemoveCopyCover(id: string) {
   return useMutation({
     mutationFn: () => unwrap(api.DELETE('/api/copies/{id}/cover', { params: { path: { id } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+  })
+}
+
+/**
+ * "Refresh cover" (docs/SPEC.md 10.4): asks the server to look the edition's cover up again. The answer is
+ * the edition, now Pending; the copy's detail query (which polls while Pending) shows the new cover when it
+ * arrives, so the mutation only has to mark the copy queries stale and give them a fresh polling window.
+ */
+export function useRefreshEditionCover(editionId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/api/editions/{id}/cover/refresh', { params: { path: { id: editionId } } })),
+    onSuccess: () => {
+      restartCoverPolling(queryClient, copyKeys.all)
+      return queryClient.invalidateQueries({ queryKey: copyKeys.all })
+    },
+  })
+}
+
+/** "Find missing covers" on the library page (docs/SPEC.md 10.4). Resolves to how many editions were queued. */
+export function useFindMissingCovers() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/covers/find-missing')),
+    onSuccess: () => {
+      restartCoverPolling(queryClient, copyKeys.all)
+      return queryClient.invalidateQueries({ queryKey: copyKeys.all })
+    },
   })
 }

@@ -270,9 +270,24 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("author_names");
 
+                    b.Property<DateTimeOffset?>("CoverCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cover_checked_at");
+
                     b.Property<Guid?>("CoverImageId")
                         .HasColumnType("uuid")
                         .HasColumnName("cover_image_id");
+
+                    b.Property<string>("CoverSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("cover_source");
+
+                    b.Property<string>("CoverStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("cover_status");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -373,11 +388,10 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<uint>("Version")
+                    b.Property<long>("Version")
                         .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
 
                     b.HasKey("Id")
                         .HasName("pk_editions");

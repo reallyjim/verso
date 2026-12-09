@@ -1,24 +1,26 @@
 import { useState } from 'react'
-import { BookIcon } from 'lucide-react'
+import { CoverPlaceholder } from '@/components/shared/CoverPlaceholder'
 import { cn } from '@/lib/utils'
 
 interface BookCoverProps {
   /** The cover's opaque ID from the API, or null for the placeholder. */
   coverId?: string | null
   title: string
+  /** Shown on the placeholder, which has no cover to draw. */
+  author?: string | null
   className?: string
 }
 
 /**
- * A book's cover, served by the API at /api/covers/{id} (docs/SPEC.md 10), or a placeholder when there is
- * none or it fails to load.
+ * A book's cover, served by the API at /api/covers/{id} (docs/SPEC.md 10), or a generated placeholder when
+ * there is none yet (a cover is looked up in the background), none exists, or it fails to load.
  *
  * The failed ID is kept in state rather than a true/false flag, so the component needs no effect to reset
- * it: when it is given a different cover (say, after a new photo), `failedId !== coverId` and it tries again.
+ * it: when it is given a different cover (say, after a new photo, or the real cover replacing a cover from
+ * another edition), `failedId !== coverId` and it tries again.
  */
-export function BookCover({ coverId, title, className }: BookCoverProps) {
+export function BookCover({ coverId, title, author, className }: BookCoverProps) {
   const [failedId, setFailedId] = useState<string | null>(null)
-  const frame = 'aspect-[2/3] w-full rounded-md'
 
   if (coverId && failedId !== coverId) {
     return (
@@ -29,19 +31,10 @@ export function BookCover({ coverId, title, className }: BookCoverProps) {
         onError={() => {
           setFailedId(coverId)
         }}
-        className={cn(frame, 'bg-muted object-cover', className)}
+        className={cn('aspect-[2/3] w-full rounded-md bg-muted object-cover', className)}
       />
     )
   }
 
-  // The placeholder says nothing a screen reader needs, so it is hidden from them.
-  return (
-    <div
-      aria-hidden="true"
-      title={title}
-      className={cn(frame, 'flex items-center justify-center bg-muted text-muted-foreground', className)}
-    >
-      <BookIcon className="size-8" />
-    </div>
-  )
+  return <CoverPlaceholder title={title} author={author} className={className} />
 }

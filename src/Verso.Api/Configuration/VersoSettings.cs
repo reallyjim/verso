@@ -30,6 +30,7 @@ public sealed class VersoSettings
     public string AppBaseUrl { get; set; } = "";
     public string OpenLibraryUserAgent { get; set; } = "";
     public string? GoogleBooksApiKey { get; set; }
+    public string? LibraryThingDevKey { get; set; }
 
     /// <summary>Overrides https://openlibrary.org/, e.g. with a stub server in end-to-end tests. Normally unset.</summary>
     public string? OpenLibraryBaseUrl { get; set; }
@@ -63,6 +64,7 @@ public sealed class VersoSettings
         AppBaseUrl = Read(configuration, AppBaseUrlKey) ?? "";
         OpenLibraryUserAgent = Read(configuration, OpenLibraryUserAgentKey) ?? "";
         GoogleBooksApiKey = Read(configuration, "GOOGLE_BOOKS_API_KEY");
+        LibraryThingDevKey = Read(configuration, "LIBRARYTHING_DEV_KEY");
         OpenLibraryBaseUrl = Read(configuration, OpenLibraryBaseUrlKey);
         OpenLibraryCoversBaseUrl = Read(configuration, OpenLibraryCoversBaseUrlKey);
         CoversPath = Read(configuration, "COVERS_PATH") ?? "/data/covers";

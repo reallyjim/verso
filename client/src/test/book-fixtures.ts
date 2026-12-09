@@ -25,6 +25,8 @@ export const hobbit: Copy = {
     format: 'Hardcover',
     source: 'Manual',
     coverImageId: '0193a4d2-0000-4000-8000-0000000000f1',
+    coverStatus: 'Found',
+    coverSource: 'OpenLibraryIsbn',
   },
   condition: 'Good',
   location: 'Study',
@@ -58,6 +60,8 @@ export function summaryOf(copy: Copy): CopySummary {
     isRareCollectible: copy.isRareCollectible,
     readingStatus: copy.readingStatus,
     coverImageId: copy.userCoverImageId ?? copy.edition.coverImageId,
+    coverStatus: copy.userCoverImageId ? 'Found' : copy.edition.coverStatus,
+    coverSource: copy.userCoverImageId ? null : copy.edition.coverSource,
     createdAt: copy.createdAt,
   }
 }

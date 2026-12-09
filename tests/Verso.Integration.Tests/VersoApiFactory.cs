@@ -80,7 +80,12 @@ public sealed class VersoApiFactory(
             // Registered after the app's own configuration, so these primary handlers win.
             services.AddHttpClient(OpenLibraryProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
             services.AddHttpClient(GoogleBooksProvider.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
-            services.AddHttpClient(HttpCoverDownloader.ClientName).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+            services.AddHttpClient(CoverClients.OpenLibrary).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+            services.AddHttpClient(CoverClients.GoogleBooks).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+            services.AddHttpClient(CoverClients.LibraryThing).ConfigurePrimaryHttpMessageHandler(() => BookApis);
+
+            // No pause between the cover chain's requests: the recorded APIs answer at once (docs/SPEC.md 10.3).
+            services.AddSingleton(new CoverSpacingOptions(TimeSpan.Zero));
         });
     }
 }

@@ -18,7 +18,7 @@ public interface ICoverStorage
 
 /// <summary>
 /// Checks that bytes really are a JPEG, PNG or WebP image by decoding them, and re-encodes the picture as a
-/// plain JPEG. Re-encoding drops all metadata (camera, GPS location, ...) and anything hidden in the file
+/// plain JPEG, refusing pictures under <see cref="CoverLimits.MinSide"/> pixels. Re-encoding drops all metadata (camera, GPS location, ...) and anything hidden in the file
 /// (docs/SPEC.md 10). Throws <see cref="InvalidImageException"/> for anything else.
 /// </summary>
 public interface IImageProcessor
@@ -26,17 +26,17 @@ public interface IImageProcessor
     byte[] ToCoverJpeg(byte[] data);
 }
 
-/// <summary>Downloads a provider's cover image. Returns null when there is none or it cannot be fetched.</summary>
-public interface ICoverDownloader
-{
-    Task<byte[]?> DownloadAsync(Uri url, CancellationToken cancellationToken);
-}
-
 /// <summary>The file is not an image Verso accepts. The API returns 400 on the "file" field.</summary>
 public sealed class InvalidImageException(string message) : Exception(message);
 
 public static class CoverLimits
 {
+    /// <summary>
+    /// Pictures smaller than this on either side are refused (docs/SPEC.md 10.5). That also rejects the 1x1
+    /// "no cover" images some services return.
+    /// </summary>
+    public const int MinSide = 100;
+
     /// <summary>The largest file accepted, uploaded or downloaded (docs/SPEC.md 10).</summary>
     public const int MaxBytes = 5 * 1024 * 1024;
 

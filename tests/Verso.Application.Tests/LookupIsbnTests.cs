@@ -18,8 +18,7 @@ public sealed class LookupIsbnTests
     private readonly FakeCopies _copies = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly LookupMissCache _misses = new();
-    private readonly FakeCoverStorage _covers = new();
-    private readonly FakeCoverDownloader _downloads = new();
+    private readonly FakeCoverQueue _coverQueue = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero));
 
     private static BookMetadata Complete(EditionSource source = EditionSource.OpenLibrary, string title = "The Hobbit") =>
@@ -28,7 +27,7 @@ public sealed class LookupIsbnTests
 
     private LookupIsbn Lookup(params IBookMetadataProvider[] providers) =>
         new(_editions, _copies, providers, new EditionWriter(_editions, _people),
-            new CoverImages(new FakeImageProcessor(), _covers, _downloads), _misses, _unitOfWork, _time);
+            _coverQueue, _misses, _unitOfWork, _time);
 
     private Task<IsbnLookupResult> RunAsync(LookupIsbn lookup, string isbn = HobbitIsbn) =>
         lookup.HandleAsync(new LookupIsbnRequest(isbn), CancellationToken.None);
@@ -170,42 +169,26 @@ public sealed class LookupIsbnTests
     }
 
     [Fact]
-    public async Task The_cover_is_downloaded_checked_and_stored_under_a_new_id()
+    public async Task A_new_edition_is_saved_pending_and_queued_for_its_cover_without_waiting_for_it()
     {
-        var url = new Uri("https://covers.openlibrary.org/b/isbn/9780547928227-L.jpg?default=false");
-        _downloads.Images[url] = "IMG data"u8.ToArray();
+        var result = await RunAsync(Lookup(new FakeProvider(Complete())));
 
-        var result = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = url })));
-
-        var coverId = Assert.IsType<Guid>(result.Edition?.CoverImageId);
-        Assert.Equal("JPEG"u8.ToArray(), _covers.Files[coverId]);
-        Assert.Equal(coverId, Assert.Single(_editions.All).CoverImageId);
+        var saved = Assert.Single(_editions.All);
+        Assert.Equal(CoverStatus.Pending, saved.CoverStatus);
+        Assert.Equal(CoverStatus.Pending, result.Edition?.CoverStatus);
+        Assert.Null(result.Edition?.CoverImageId);
+        Assert.Equal([saved.Id], _coverQueue.Queued);
     }
 
     [Fact]
-    public async Task A_missing_or_broken_cover_still_saves_the_book()
+    public async Task A_catalog_hit_queues_nothing()
     {
-        var broken = new Uri("https://covers.openlibrary.org/broken.jpg");
-        _downloads.Images[broken] = "<html>"u8.ToArray();
-
-        var missing = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = new Uri("https://covers.openlibrary.org/none.jpg") })));
-        var notAPicture = await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = broken })), "9780441013593");
-
-        Assert.Equal(LookupOutcome.Found, missing.Outcome);
-        Assert.Null(missing.Edition?.CoverImageId);
-        Assert.Null(notAPicture.Edition?.CoverImageId);
-        Assert.Empty(_covers.Files);
-    }
-
-    [Fact]
-    public async Task A_catalog_hit_downloads_nothing()
-    {
-        await RunAsync(Lookup(new FakeProvider(Complete() with { CoverUrl = new Uri("https://covers.openlibrary.org/a.jpg") })));
-        _downloads.Requested.Clear();
+        await RunAsync(Lookup(new FakeProvider(Complete())));
+        _coverQueue.Queued.Clear();
 
         await RunAsync(Lookup(new FakeProvider(Complete())));
 
-        Assert.Empty(_downloads.Requested);
+        Assert.Empty(_coverQueue.Queued);
     }
 
     [Fact]

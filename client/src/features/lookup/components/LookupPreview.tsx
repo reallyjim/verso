@@ -33,7 +33,12 @@ export function LookupPreview({ edition, ownedCopies }: { edition: Edition; owne
         </Alert>
       )}
       <div className="flex gap-4 rounded-lg border bg-card p-4 text-card-foreground">
-        <BookCover coverId={edition.coverImageId} title={edition.title} className="w-20 shrink-0" />
+        <BookCover
+          coverId={edition.coverImageId}
+          title={edition.title}
+          author={authors}
+          className="w-20 shrink-0"
+        />
         <div className="flex min-w-0 flex-col gap-1">
           <Badge variant="secondary" className="w-fit">
             {edition.source === 'Manual' ? 'From your catalog' : `From ${sourceLabels[edition.source]}`}

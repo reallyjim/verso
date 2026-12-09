@@ -17,6 +17,7 @@ public static class CoverEndpoints
         group.MapGet("/{id:guid}", GetCover).WithName("GetCover")
             .Produces(StatusCodes.Status200OK, typeof(Stream), "image/jpeg")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPost("/find-missing", FindMissingCovers).WithName("FindMissingCovers");
     }
 
     public static void MapCopyCovers(RouteGroupBuilder group)
@@ -44,6 +45,10 @@ public static class CoverEndpoints
         context.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return TypedResults.Stream(stream, "image/jpeg");
     }
+
+    /// <summary>Queues the current library's editions without a cover and answers with how many (docs/SPEC.md 10.4).</summary>
+    private static async Task<Ok<FindMissingCoversResult>> FindMissingCovers(FindMissingCovers findMissing, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await findMissing.HandleAsync(cancellationToken));
 
     private static async Task<Ok<CopyDto>> SetCopyCover(
         Guid id, IFormFile file, SetCopyCover setCopyCover, CancellationToken cancellationToken)

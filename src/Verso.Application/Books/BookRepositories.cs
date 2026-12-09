@@ -19,6 +19,15 @@ public interface IEditionRepository
 
     /// <summary>Loads these editions with their contributors and people, read-only. Unknown IDs are skipped.</summary>
     Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>The IDs of every edition in the catalog whose cover lookup has not finished (docs/SPEC.md 10.3).</summary>
+    Task<IReadOnlyList<Guid>> ListPendingCoverIdsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Editions the current library owns that have no cover, can be looked up, and are Pending or found none
+    /// before <paramref name="notFoundBefore"/>. Loaded for change.
+    /// </summary>
+    Task<IReadOnlyList<Edition>> ListWithMissingCoverInLibraryAsync(DateTimeOffset notFoundBefore, CancellationToken cancellationToken);
 }
 
 public interface IPersonRepository

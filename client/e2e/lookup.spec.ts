@@ -20,7 +20,8 @@ test('look up an ISBN, add the book, and be warned when adding it again', async 
 
   const preview = page.getByRole('region', { name: /The Hobbit/ })
   await expect(preview.getByText('From Open Library')).toBeVisible()
-  await expect(preview.getByText('J.R.R. Tolkien')).toBeVisible()
+  // A paragraph: until the cover arrives, the placeholder draws the author's name too.
+  await expect(preview.getByRole('paragraph').filter({ hasText: 'J.R.R. Tolkien' })).toBeVisible()
   await expectLoadedImage(preview.getByRole('img', { name: 'Cover of The Hobbit' })) // downloaded and stored by the API
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The Hobbit')
   await expect(page.getByLabel('Pages', { exact: true })).toHaveValue('300')
@@ -31,6 +32,13 @@ test('look up an ISBN, add the book, and be warned when adding it again', async 
   await expect(page.getByRole('heading', { name: 'The Hobbit', level: 1 })).toBeVisible()
   await expect(page.getByText('Living room')).toBeVisible()
   await expectLoadedImage(page.getByRole('img', { name: 'Cover of The Hobbit' }))
+  await expect(page.getByText('Cover: Open Library')).toBeVisible() // the source of the cover (docs/SPEC.md 10.6)
+
+  // The library menu's "Find missing covers" has nothing to do: this book has its cover.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'More library actions' }).click()
+  await page.getByRole('menuitem', { name: 'Find missing covers' }).click()
+  await expect(page.getByText('No missing covers to look for')).toBeVisible()
 
   // The second lookup comes from the catalog and warns about the copy we now own.
   await page.goto('/books/new?isbn=054792822X')

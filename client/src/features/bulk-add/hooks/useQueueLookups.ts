@@ -1,7 +1,9 @@
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, type Query } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
+import { coverPollInterval } from '@/features/books/cover-polling'
 import { createLimiter } from '@/features/bulk-add/limit-concurrency'
 import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
+import { isCoverPending, type IsbnLookupResult } from '@/features/lookup/hooks/useIsbnLookup'
 
 /** At most three lookups at a time (docs/SPEC.md 8.5.3), shared by every row. */
 const lookupSlot = createLimiter(3)
@@ -22,6 +24,9 @@ export function useQueueLookups(isbns: string[]) {
       retry: false,
       // A scanning session can last an hour; don't re-ask for every row each time the window regains focus.
       staleTime: 10 * 60_000,
+      // A row shows the placeholder until the background cover lookup is done, then the cover (cover-polling.ts).
+      refetchInterval: (query: Query<IsbnLookupResult>) =>
+        coverPollInterval(isCoverPending(query.state.data), query.state.dataUpdateCount),
     })),
   })
   return new Map(isbns.map((isbn, i) => [isbn, results[i]]))

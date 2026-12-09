@@ -8,6 +8,7 @@ import { CopyCard } from '@/features/books/components/CopyCard'
 import { useCopyList } from '@/features/books/hooks/useCopies'
 import { ActiveFilters } from '@/features/library/components/ActiveFilters'
 import { CopyTable } from '@/features/library/components/CopyTable'
+import { LibraryMenu } from '@/features/library/components/LibraryMenu'
 import { FiltersSheet } from '@/features/library/components/FiltersSheet'
 import { SearchBox } from '@/features/library/components/SearchBox'
 import { SortSelect } from '@/features/library/components/SortSelect'
@@ -77,6 +78,7 @@ export function LibraryPage() {
               Add book
             </Link>
           </Button>
+          <LibraryMenu />
         </div>
       </div>
 

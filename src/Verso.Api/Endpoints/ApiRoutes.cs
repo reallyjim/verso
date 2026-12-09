@@ -13,6 +13,7 @@ public static class ApiRoutes
         var api = app.MapGroup("/api").AddEndpointFilter<AntiforgeryFilter>();
 
         AuthEndpoints.Map(api.MapGroup("/auth"));
+        AboutEndpoints.Map(api.MapGroup("/about").RequireAuthorization());
         BookEndpoints.MapCopies(api.MapGroup("/copies").RequireAuthorization());
         BookEndpoints.MapEditions(api.MapGroup("/editions").RequireAuthorization());
         BookEndpoints.MapFacets(api.MapGroup("/facets").RequireAuthorization());

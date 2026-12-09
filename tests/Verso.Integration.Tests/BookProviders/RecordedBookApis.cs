@@ -52,6 +52,13 @@ public sealed class RecordedBookApis : HttpMessageHandler
                 : new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
+        if (uri.Host is "books.google.com" or "covers.librarything.com")
+        {
+            // The cover hosts of Google Books and LibraryThing: the same stand-in picture for any URL.
+            var file = Path.Combine(FixtureRoot, "openlibrary", "covers", "b", "isbn", "9780547928227-L.jpg");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(file)) };
+        }
+
         if (uri.Host == "openlibrary.org")
         {
             var file = Path.Combine([FixtureRoot, "openlibrary", .. uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)]);

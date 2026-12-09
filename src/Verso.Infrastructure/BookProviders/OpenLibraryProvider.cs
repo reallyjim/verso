@@ -13,12 +13,11 @@ namespace Verso.Infrastructure.BookProviders;
 /// 1. <c>/isbn/{isbn}.json</c>: the edition (Open Library redirects to <c>/books/{key}.json</c>);
 /// 2. <c>/works/{key}.json</c>: the work, for the description, subjects and (usually) the author keys;
 /// 3. <c>/authors/{key}.json</c> for each author, in parallel, for their names.
-/// The cover is <c>covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false</c> (404 when there is none),
-/// downloaded later by the lookup.
+/// Covers are not fetched here: the cover chain looks them up in the background (docs/SPEC.md 10).
 /// Only step 1 must succeed; if 2 or 3 fail, the result is partial and the fallback provider fills the gaps.
 /// The HttpClient is configured in <see cref="BookProviderRegistration"/> (base URL, User-Agent, resilience).
 /// </summary>
-public sealed partial class OpenLibraryProvider(HttpClient http, BookProviderOptions options, ILogger<OpenLibraryProvider> logger)
+public sealed partial class OpenLibraryProvider(HttpClient http, ILogger<OpenLibraryProvider> logger)
     : IBookMetadataProvider
 {
     public const string ClientName = "OpenLibrary";
@@ -64,10 +63,7 @@ public sealed partial class OpenLibraryProvider(HttpClient http, BookProviderOpt
             Language: LastSegment(edition.Array("languages").Select(l => l.String("key")).FirstOrDefault()),
             Description: Description(edition) ?? (work is { } w ? Description(w) : null),
             Format: ProviderHttp.Format(edition.String("physical_format")),
-            Subjects: edition.Strings("subjects").Concat(work?.Strings("subjects") ?? []).ToList(),
-            CoverUrl: new Uri(
-                options.OpenLibraryCoversBaseUrl ?? BookProviderOptions.DefaultOpenLibraryCoversBaseUrl,
-                $"b/isbn/{isbn.Isbn13}-L.jpg?default=false"));
+            Subjects: edition.Strings("subjects").Concat(work?.Strings("subjects") ?? []).ToList());
     }
 
     private async Task<ProviderAuthor?> AuthorAsync(string key, CancellationToken cancellationToken)

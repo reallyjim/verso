@@ -1,0 +1,30 @@
+{
+  "links": {
+    "self": "/works/OL27482W/editions.json",
+    "work": "/works/OL27482W"
+  },
+  "size": 3,
+  "entries": [
+    {
+      "key": "/books/OL1000001M",
+      "title": "The Hobbit",
+      "covers": [-1],
+      "languages": [{ "key": "/languages/eng" }],
+      "physical_format": "Hardcover"
+    },
+    {
+      "key": "/books/OL1000002M",
+      "title": "Le Hobbit",
+      "covers": [777],
+      "languages": [{ "key": "/languages/fre" }],
+      "physical_format": "Paperback"
+    },
+    {
+      "key": "/books/OL1000003M",
+      "title": "The Hobbit",
+      "covers": [888],
+      "languages": [{ "key": "/languages/eng" }],
+      "physical_format": "Paperback"
+    }
+  ]
+}

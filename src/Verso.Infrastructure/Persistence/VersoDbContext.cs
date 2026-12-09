@@ -47,6 +47,8 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
         configurationBuilder.Properties<BookFormat>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<ContributorRole>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<EditionSource>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<CoverStatus>().HaveConversion<string>().HaveMaxLength(32);
+        configurationBuilder.Properties<CoverSource>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<CopyCondition>().HaveConversion<string>().HaveMaxLength(32);
         configurationBuilder.Properties<ReadingStatus>().HaveConversion<string>().HaveMaxLength(32);
     }

@@ -44,8 +44,7 @@ public sealed record BookMetadata(
     string? Language = null,
     string? Description = null,
     BookFormat? Format = null,
-    IReadOnlyList<string>? Subjects = null,
-    Uri? CoverUrl = null)
+    IReadOnlyList<string>? Subjects = null)
 {
     public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
 
@@ -82,7 +81,6 @@ public sealed record BookMetadata(
             Description = First(r => r.Description),
             Format = FirstValue(r => r.Format),
             Subjects = results.Select(r => r.Subjects).FirstOrDefault(s => s is { Count: > 0 }) ?? [],
-            CoverUrl = First(r => r.CoverUrl),
         };
     }
 }

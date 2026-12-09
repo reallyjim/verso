@@ -47,6 +47,19 @@ export const sourceLabels: Record<EditionSource, string> = {
   GoogleBooks: 'Google Books',
 }
 
+export type CoverSource = NonNullable<Schemas['CoverSource']>
+export type CoverStatus = Schemas['CoverStatus']
+
+/** Where an edition's cover came from, for the caption on the detail page (docs/SPEC.md 10.6). */
+export const coverSourceLabels: Record<CoverSource, string> = {
+  OpenLibraryCoverId: 'Open Library',
+  OpenLibraryOlid: 'Open Library',
+  OpenLibraryIsbn: 'Open Library',
+  GoogleBooks: 'Google Books',
+  OtherEdition: 'another edition',
+  LibraryThing: 'LibraryThing',
+}
+
 /** The keys of a label record as a typed array, for building <select> options. */
 export function optionsOf<T extends string>(labels: Record<T, string>): { value: T; label: string }[] {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))

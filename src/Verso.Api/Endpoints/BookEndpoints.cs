@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Verso.Application.Books;
+using Verso.Application.Covers;
 using Verso.Application.Common;
 
 namespace Verso.Api.Endpoints;
@@ -31,6 +32,8 @@ public static class BookEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapGet("/{id:guid}", GetEdition).WithName("GetEdition").ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapPost("/{id:guid}/cover/refresh", RefreshEditionCover).WithName("RefreshEditionCover")
+            .ProducesProblem(StatusCodes.Status409Conflict);
         group.MapPost("/", CreateEdition).WithName("CreateEdition").ProducesProblem(StatusCodes.Status409Conflict);
         group.MapPut("/{id:guid}", UpdateEdition).WithName("UpdateEdition")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -79,6 +82,10 @@ public static class BookEndpoints
 
     private static async Task<Ok<EditionDto>> GetEdition(Guid id, GetEdition getEdition, CancellationToken cancellationToken) =>
         TypedResults.Ok(await getEdition.HandleAsync(id, cancellationToken));
+
+    /// <summary>Looks the edition's cover up again in the background (docs/SPEC.md 10.4). Returns the edition, now Pending.</summary>
+    private static async Task<Ok<EditionDto>> RefreshEditionCover(Guid id, RefreshEditionCover refresh, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await refresh.HandleAsync(id, cancellationToken));
 
     private static async Task<Created<EditionDto>> CreateEdition(
         EditionInput input, CreateEdition createEdition, CancellationToken cancellationToken)

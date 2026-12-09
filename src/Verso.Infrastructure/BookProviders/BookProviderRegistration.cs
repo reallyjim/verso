@@ -9,7 +9,7 @@ using Verso.Infrastructure.Covers;
 namespace Verso.Infrastructure.BookProviders;
 
 /// <summary>
-/// Provider settings, from OPENLIBRARY_USER_AGENT, GOOGLE_BOOKS_API_KEY and the optional base URL overrides
+/// Provider settings, from OPENLIBRARY_USER_AGENT, GOOGLE_BOOKS_API_KEY, LIBRARYTHING_DEV_KEY and the optional base URL overrides
 /// (which point the providers at a stub server in end-to-end tests).
 /// </summary>
 public sealed record BookProviderOptions(
@@ -17,7 +17,8 @@ public sealed record BookProviderOptions(
     string? GoogleBooksApiKey = null,
     Uri? OpenLibraryBaseUrl = null,
     Uri? GoogleBooksBaseUrl = null,
-    Uri? OpenLibraryCoversBaseUrl = null)
+    Uri? OpenLibraryCoversBaseUrl = null,
+    string? LibraryThingDevKey = null)
 {
     public static readonly Uri DefaultOpenLibraryBaseUrl = new("https://openlibrary.org/");
     public static readonly Uri DefaultOpenLibraryCoversBaseUrl = new("https://covers.openlibrary.org/");
@@ -58,17 +59,62 @@ public static class BookProviderRegistration
             })
             .AddResilienceHandler("provider", ConfigureResilience);
 
-        // Covers come from other hosts than the metadata, so they have their own client. Open Library sends
-        // covers through redirects to the Internet Archive, which HttpClient follows.
-        services.AddHttpClient<HttpCoverDownloader>(HttpCoverDownloader.ClientName, (provider, client) =>
-                client.DefaultRequestHeaders.TryAddWithoutValidation(
-                    "User-Agent", provider.GetRequiredService<BookProviderOptions>().UserAgent))
-            .AddResilienceHandler("provider", ConfigureResilience);
+        AddCoverClients(services);
 
         services.AddTransient<IBookMetadataProvider>(provider => provider.GetRequiredService<OpenLibraryProvider>());
         services.AddTransient<IBookMetadataProvider>(provider => provider.GetRequiredService<GoogleBooksProvider>());
-        services.AddTransient<ICoverDownloader>(provider => provider.GetRequiredService<HttpCoverDownloader>());
+        AddCoverChain(services);
         return services;
+    }
+
+    /// <summary>
+    /// One HttpClient per cover source (docs/SPEC.md 8.4), so one source's outage does not open another's
+    /// circuit breaker. Open Library sends covers through redirects to the Internet Archive, and the downloader
+    /// follows them itself, checking every hop, so the handler must not (docs/SPEC.md 10.5).
+    /// </summary>
+    private static void AddCoverClients(IServiceCollection services)
+    {
+        foreach (var name in new[] { CoverClients.OpenLibrary, CoverClients.GoogleBooks, CoverClients.LibraryThing })
+        {
+            services.AddHttpClient(name, (provider, client) =>
+                    client.DefaultRequestHeaders.TryAddWithoutValidation(
+                        "User-Agent", provider.GetRequiredService<BookProviderOptions>().UserAgent))
+                .ConfigurePrimaryHttpMessageHandler(provider =>
+                {
+                    var handler = new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                    if (!provider.GetRequiredService<CoverUrlPolicy>().AllowsPrivateAddresses)
+                    {
+                        handler.ConnectCallback = PrivateAddress.ConnectAsync; // public addresses only
+                    }
+
+                    return handler;
+                })
+                .AddResilienceHandler("provider", ConfigureResilience);
+        }
+    }
+
+    /// <summary>
+    /// The cover chain (docs/SPEC.md 10.1). THE ORDER OF THE ICoverProvider REGISTRATIONS BELOW IS THE ORDER OF
+    /// THE CHAIN, the one place it is defined: adding a source (a paid one, later) is adding a line here. A step
+    /// whose key or identifier is missing skips itself.
+    /// </summary>
+    private static void AddCoverChain(IServiceCollection services)
+    {
+        services.AddSingleton<CoverUrlPolicy>();
+        services.AddSingleton(CoverSpacingOptions.Default);
+        services.AddSingleton<CoverRequestSpacer>();
+        services.AddSingleton<CoverFetchers>();
+        services.AddScoped<ICoverRecordSource, OpenLibraryCoverRecords>();
+
+        services.AddScoped<ICoverProvider, OpenLibraryCoverIdProvider>(); // 1
+        services.AddScoped<ICoverProvider, OpenLibraryOlidProvider>(); // 2
+        services.AddScoped<ICoverProvider, OpenLibraryIsbnProvider>(); // 3
+        services.AddScoped<ICoverProvider, GoogleBooksCoverProvider>(); // 4 (needs GOOGLE_BOOKS_API_KEY)
+        services.AddScoped<ICoverProvider, OpenLibraryOtherEditionProvider>(); // 5
+        services.AddScoped<ICoverProvider, LibraryThingCoverProvider>(); // 6 (needs LIBRARYTHING_DEV_KEY)
+
+        services.AddSingleton<ChannelCoverQueue>();
+        services.AddSingleton<ICoverQueue>(provider => provider.GetRequiredService<ChannelCoverQueue>());
     }
 
     /// <summary>Cover storage on the COVERS_PATH directory, and SkiaSharp to check and re-encode pictures.</summary>

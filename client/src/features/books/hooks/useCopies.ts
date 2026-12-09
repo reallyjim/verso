@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { coverPollInterval } from '@/features/books/cover-polling'
 import { copyKeys, facetKeys, tagKeys } from '@/features/books/hooks/book-keys'
 import type { CopyListQuery } from '@/features/library/library-view'
 
@@ -18,6 +19,12 @@ export function useCopyList(query: CopyListQuery) {
     queryKey: copyKeys.list(query),
     queryFn: () => unwrap(api.GET('/api/copies', { params: { query } })),
     placeholderData: keepPreviousData,
+    // While a card's cover is still being looked up, ask again every 2 seconds (see cover-polling.ts).
+    refetchInterval: (q) =>
+      coverPollInterval(
+        q.state.data?.items.some((c) => c.coverStatus === 'Pending') ?? false,
+        q.state.dataUpdateCount,
+      ),
   })
 }
 
@@ -26,6 +33,8 @@ export function useCopy(id: string) {
   return useQuery({
     queryKey: copyKeys.detail(id),
     queryFn: () => unwrap(api.GET('/api/copies/{id}', { params: { path: { id } } })),
+    refetchInterval: (q) =>
+      coverPollInterval(q.state.data?.edition.coverStatus === 'Pending', q.state.dataUpdateCount),
   })
 }
 

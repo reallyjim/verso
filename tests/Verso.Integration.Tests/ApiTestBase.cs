@@ -95,6 +95,25 @@ public abstract class ApiTestBase(PostgresDatabase database) : IAsyncLifetime
     }
 
     /// <summary>Runs SQL on this test's own database.</summary>
+    /// <summary>
+    /// The cover is looked up in the background (docs/SPEC.md 10.3), so a test waits for the edition to leave
+    /// Pending, as the SPA does by polling. Returns the edition as the API sends it.
+    /// </summary>
+    protected static async Task<JsonElement> WaitForCoverAsync(HttpClient client, string editionId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (true)
+        {
+            var edition = await ReadJsonAsync(await client.GetAsync($"/api/editions/{editionId}"));
+            if (edition.GetProperty("coverStatus").GetString() != "Pending" || DateTime.UtcNow > deadline)
+            {
+                return edition;
+            }
+
+            await Task.Delay(50);
+        }
+    }
+
     protected Task<List<T>> QueryAsync<T>(string sql, params object[] parameters) => Sql.QueryAsync<T>(ConnectionString, sql, parameters);
 
     protected Task<int> ExecuteAsync(string sql, params object[] parameters) => Sql.ExecuteAsync(ConnectionString, sql, parameters);

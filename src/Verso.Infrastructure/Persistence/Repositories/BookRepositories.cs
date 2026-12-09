@@ -23,6 +23,20 @@ internal sealed class EditionRepository(VersoDbContext db) : IEditionRepository
     public Task<bool> IsbnInUseAsync(string isbn13, Guid? exceptEditionId, CancellationToken cancellationToken) =>
         db.Editions.AnyAsync(e => e.Isbn13 == isbn13 && e.Id != exceptEditionId, cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> ListPendingCoverIdsAsync(CancellationToken cancellationToken) =>
+        await db.Editions.Where(e => e.CoverStatus == CoverStatus.Pending).Select(e => e.Id).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Edition>> ListWithMissingCoverInLibraryAsync(
+        DateTimeOffset notFoundBefore, CancellationToken cancellationToken) =>
+        // db.Copies passes through the library query filter: only the current library's editions.
+        await db.Editions
+            .Where(e => e.CoverImageId == null
+                && (e.Isbn13 != null || (e.Source != EditionSource.Manual && e.SourceKey != null))
+                && (e.CoverStatus == CoverStatus.Pending
+                    || (e.CoverStatus == CoverStatus.NotFound && e.CoverCheckedAt != null && e.CoverCheckedAt < notFoundBefore))
+                && db.Copies.Any(c => c.EditionId == e.Id))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Edition>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         ids.Count == 0
             ? []
@@ -76,6 +90,8 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
                 x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
                 x.Edition.PublicationYear, x.Edition.Format, x.Copy.IsSigned, x.Copy.IsFirstEdition,
                 x.Copy.IsRareCollectible, x.Copy.ReadingStatus, x.Copy.UserCoverImageId ?? x.Edition.CoverImageId,
+                x.Copy.UserCoverImageId != null ? CoverStatus.Found : x.Edition.CoverStatus,
+                x.Copy.UserCoverImageId != null ? null : x.Edition.CoverSource,
                 x.Copy.CreatedAt))
             .ToListAsync(cancellationToken);
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);

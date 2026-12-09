@@ -9,6 +9,7 @@ using Verso.Api.Endpoints;
 using Verso.Api.Hosting;
 using Verso.Application;
 using Verso.Infrastructure.BookProviders;
+using Verso.Infrastructure.Covers;
 using Verso.Infrastructure.Persistence;
 
 // `dotnet Verso.Api.dll migrate` applies database migrations and exits (docs/SPEC.md 6). Docker Compose
@@ -47,6 +48,7 @@ if (!generatingOpenApiDocument)
 {
     settingsOptions.ValidateOnStart();
     builder.Services.AddHostedService<CoversDirectoryCheck>();
+    builder.Services.AddHostedService<CoverWorker>();
     builder.Services.AddHostedService<AdminBootstrapper>();
 }
 
@@ -65,7 +67,8 @@ builder.Services.AddVersoBookProviders(provider =>
         settings.OpenLibraryUserAgent,
         settings.GoogleBooksApiKey,
         settings.OpenLibraryBaseUrl is { } url ? new Uri(url) : null,
-        OpenLibraryCoversBaseUrl: settings.OpenLibraryCoversBaseUrl is { } coversUrl ? new Uri(coversUrl) : null);
+        OpenLibraryCoversBaseUrl: settings.OpenLibraryCoversBaseUrl is { } coversUrl ? new Uri(coversUrl) : null,
+        LibraryThingDevKey: settings.LibraryThingDevKey);
 });
 builder.Services.AddVersoCovers(provider => Settings(provider).CoversPath);
 

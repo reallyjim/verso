@@ -125,4 +125,57 @@ public class EditionTests
         Assert.Equal("Alan Lee", edition.AuthorNames);
         Assert.Equal(later, edition.UpdatedAt);
     }
+
+    [Fact]
+    public void An_edition_with_an_isbn_or_a_provider_record_starts_with_its_cover_pending()
+    {
+        var withIsbn = Edition.Create(new EditionDetails("X"), [new Contribution(Tolkien)], TestData.Now, Isbn.Parse("9780547928227"));
+        var fromProvider = Edition.Create(new EditionDetails("X"), [new Contribution(Tolkien)], TestData.Now,
+            source: EditionSource.OpenLibrary, sourceKey: "OL1M");
+
+        Assert.Equal(CoverStatus.Pending, withIsbn.CoverStatus);
+        Assert.Equal(CoverStatus.Pending, fromProvider.CoverStatus);
+        Assert.Null(withIsbn.CoverCheckedAt);
+    }
+
+    [Fact]
+    public void A_manual_edition_without_an_isbn_has_nothing_to_look_up_so_its_cover_is_not_found()
+    {
+        var edition = Create(new EditionDetails("X"));
+
+        Assert.False(edition.CanLookUpCover);
+        Assert.Equal((CoverStatus.NotFound, TestData.Now), (edition.CoverStatus, edition.CoverCheckedAt));
+    }
+
+    [Fact]
+    public void Finding_a_cover_sets_status_source_and_check_time_and_finishing_without_one_keeps_it()
+    {
+        var edition = Edition.Create(new EditionDetails("X"), [new Contribution(Tolkien)], TestData.Now, Isbn.Parse("9780547928227"));
+        var id = Guid.NewGuid();
+        var later = TestData.Now.AddDays(1);
+
+        edition.SetCover(id, CoverSource.OtherEdition, later);
+        edition.RequestCoverLookup();
+        Assert.Equal((CoverStatus.Pending, id), (edition.CoverStatus, edition.CoverImageId!.Value)); // refreshing keeps the cover shown
+
+        edition.FinishCoverLookup(later.AddDays(1));
+
+        Assert.Equal((CoverStatus.Found, id, CoverSource.OtherEdition), (edition.CoverStatus, edition.CoverImageId!.Value, edition.CoverSource));
+        Assert.Equal(later.AddDays(1), edition.CoverCheckedAt);
+    }
+
+    [Fact]
+    public void The_version_counts_edits_of_the_data_but_not_cover_changes()
+    {
+        var edition = Edition.Create(new EditionDetails("X"), [new Contribution(Tolkien)], TestData.Now, Isbn.Parse("9780547928227"));
+        var created = edition.Version;
+
+        edition.SetCover(Guid.NewGuid(), CoverSource.OpenLibraryIsbn, TestData.Now);
+        edition.RequestCoverLookup();
+        edition.FinishCoverLookup(TestData.Now);
+        Assert.Equal(created, edition.Version); // the cover worker must not make a user's loaded form stale
+
+        edition.Update(new EditionDetails("Y"), [new Contribution(Tolkien)], TestData.Now);
+        Assert.Equal(created + 1, edition.Version);
+    }
 }

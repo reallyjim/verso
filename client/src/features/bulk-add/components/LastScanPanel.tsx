@@ -33,6 +33,7 @@ export function LastScanPanel({ row, status, lookup }: LastScanPanelProps) {
               <BookCover
                 coverId={edition?.coverImageId ?? null}
                 title={edition?.title ?? row.isbn13}
+                author={edition?.authors.map((a) => a.name).join(', ')}
                 className="w-20 shrink-0"
               />
             )}

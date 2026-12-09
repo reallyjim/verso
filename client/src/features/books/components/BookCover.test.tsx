@@ -9,11 +9,11 @@ describe('BookCover', () => {
     expect(screen.getByRole('img', { name: 'Cover of Dune' })).toHaveAttribute('src', '/api/covers/abc')
   })
 
-  it('shows the placeholder when there is no cover', () => {
-    const { container } = render(<BookCover coverId={null} title="Dune" />)
+  it('shows the generated placeholder, with title and author, when there is no cover', () => {
+    const { container } = render(<BookCover coverId={null} title="Dune" author="Frank Herbert" />)
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    expect(container.querySelector('[aria-hidden="true"]')).toBeInTheDocument()
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent('DuneFrank Herbert')
   })
 
   it('falls back to the placeholder when the cover fails to load, and tries a new cover again', () => {

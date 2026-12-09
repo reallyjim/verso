@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/copies": {
         parameters: {
             query?: never;
@@ -174,6 +190,22 @@ export interface paths {
         get: operations["GetEdition"];
         put: operations["UpdateEdition"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{id}/cover/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RefreshEditionCover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -270,6 +302,22 @@ export interface paths {
         get: operations["GetCover"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/covers/find-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FindMissingCovers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -376,6 +424,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AboutResponse: {
+            googleBooksEnabled: boolean;
+        };
         AcceptInviteRequest: {
             token: string;
             password: string;
@@ -485,9 +536,15 @@ export interface components {
             readingStatus: components["schemas"]["ReadingStatus"];
             /** Format: uuid */
             coverImageId: null | string;
+            coverStatus: components["schemas"]["CoverStatus"];
+            coverSource: null | components["schemas"]["CoverSource"];
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {unknown} */
+        CoverSource: "OpenLibraryCoverId" | "OpenLibraryOlid" | "OpenLibraryIsbn" | "GoogleBooks" | "OtherEdition" | "LibraryThing" | null;
+        /** @enum {unknown} */
+        CoverStatus: "Pending" | "Found" | "NotFound";
         CreateCopiesBatchCommand: {
             items: components["schemas"]["BatchCopyItem"][];
         };
@@ -535,6 +592,8 @@ export interface components {
             source: components["schemas"]["EditionSource"];
             /** Format: uuid */
             coverImageId: null | string;
+            coverStatus: components["schemas"]["CoverStatus"];
+            coverSource: null | components["schemas"]["CoverSource"];
         };
         EditionInput: {
             title: string;
@@ -630,6 +689,10 @@ export interface components {
             value: string;
             /** Format: int32 */
             count: number;
+        };
+        FindMissingCoversResult: {
+            /** Format: int32 */
+            queued: number;
         };
         FormatFacet: {
             value: components["schemas"]["BookFormat"];
@@ -1025,6 +1088,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -1457,6 +1549,55 @@ export interface operations {
             };
         };
     };
+    RefreshEditionCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     CreateEdition: {
         parameters: {
             query?: never;
@@ -1695,6 +1836,35 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FindMissingCovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindMissingCoversResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

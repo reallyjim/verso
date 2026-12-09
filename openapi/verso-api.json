@@ -301,6 +301,36 @@
         }
       }
     },
+    "/api/about": {
+      "get": {
+        "tags": [
+          "About"
+        ],
+        "operationId": "GetAbout",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/copies": {
       "get": {
         "tags": [
@@ -915,6 +945,67 @@
         }
       }
     },
+    "/api/editions/{id}/cover/refresh": {
+      "post": {
+        "tags": [
+          "Editions"
+        ],
+        "operationId": "RefreshEditionCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/editions": {
       "post": {
         "tags": [
@@ -1298,6 +1389,36 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/covers/find-missing": {
+      "post": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "FindMissingCovers",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindMissingCoversResult"
                 }
               }
             }
@@ -1816,6 +1937,17 @@
   },
   "components": {
     "schemas": {
+      "AboutResponse": {
+        "required": [
+          "googleBooksEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "googleBooksEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "AcceptInviteRequest": {
         "required": [
           "token",
@@ -2215,6 +2347,8 @@
           "isRareCollectible",
           "readingStatus",
           "coverImageId",
+          "coverStatus",
+          "coverSource",
           "createdAt"
         ],
         "type": "object",
@@ -2275,11 +2409,42 @@
             ],
             "format": "uuid"
           },
+          "coverStatus": {
+            "$ref": "#/components/schemas/CoverStatus"
+          },
+          "coverSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CoverSource"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           }
         }
+      },
+      "CoverSource": {
+        "enum": [
+          "OpenLibraryCoverId",
+          "OpenLibraryOlid",
+          "OpenLibraryIsbn",
+          "GoogleBooks",
+          "OtherEdition",
+          "LibraryThing",
+          null
+        ]
+      },
+      "CoverStatus": {
+        "enum": [
+          "Pending",
+          "Found",
+          "NotFound"
+        ]
       },
       "CreateCopiesBatchCommand": {
         "required": [
@@ -2396,7 +2561,9 @@
           "description",
           "format",
           "source",
-          "coverImageId"
+          "coverImageId",
+          "coverStatus",
+          "coverSource"
         ],
         "type": "object",
         "properties": {
@@ -2495,6 +2662,19 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "coverStatus": {
+            "$ref": "#/components/schemas/CoverStatus"
+          },
+          "coverSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CoverSource"
+              }
+            ]
           }
         }
       },
@@ -2933,6 +3113,18 @@
             "type": "string"
           },
           "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FindMissingCoversResult": {
+        "required": [
+          "queued"
+        ],
+        "type": "object",
+        "properties": {
+          "queued": {
             "type": "integer",
             "format": "int32"
           }
@@ -3410,6 +3602,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "About"
     },
     {
       "name": "Copies"

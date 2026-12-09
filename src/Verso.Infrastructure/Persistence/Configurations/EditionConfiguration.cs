@@ -26,8 +26,10 @@ internal sealed class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(e => e.SourceKey).HasMaxLength(Edition.SourceKeyMaxLength);
         builder.PrimitiveCollection(e => e.Subjects); // a Postgres text[] column
 
-        // Postgres' built-in row version (xmin) as the optimistic concurrency token (docs/SPEC.md 11.1).
-        builder.Property(e => e.Version).IsRowVersion();
+        // An explicit version, raised by the domain when the bibliographic data is edited (docs/SPEC.md 11.1).
+        // Not Postgres' xmin like on copies: the cover worker updates the cover fields after the user has
+        // loaded the edition, and that must not make the user's edit conflict.
+        builder.Property(e => e.Version).IsConcurrencyToken();
 
         builder.HasMany(e => e.Contributors)
             .WithOne()

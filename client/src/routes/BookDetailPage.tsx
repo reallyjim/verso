@@ -7,6 +7,7 @@ import { ErrorState, LoadingState } from '@/components/shared/PageStates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { BookCover } from '@/features/books/components/BookCover'
+import { CoverInfo } from '@/features/books/components/CoverInfo'
 import { CoverPhotoControls } from '@/features/books/components/CoverPhotoControls'
 import { useCopy, type Copy } from '@/features/books/hooks/useCopies'
 import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
@@ -91,7 +92,12 @@ function BookDetail({ copy }: { copy: Copy }) {
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="flex w-40 shrink-0 flex-col gap-2">
           {/* Your own photo, if you added one, is shown instead of the edition's cover. */}
-          <BookCover coverId={copy.userCoverImageId ?? edition.coverImageId} title={edition.title} />
+          <BookCover
+            coverId={copy.userCoverImageId ?? edition.coverImageId}
+            title={edition.title}
+            author={edition.hasUnknownAuthor ? null : edition.authors.map((a) => a.name).join(', ')}
+          />
+          <CoverInfo copy={copy} />
           <CoverPhotoControls copy={copy} />
         </div>
         <div className="flex flex-col gap-3">

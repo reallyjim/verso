@@ -1,10 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { coverPollInterval } from '@/features/books/cover-polling'
 import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
 
 export type IsbnLookupResult = components['schemas']['IsbnLookupResult']
 export type Edition = components['schemas']['EditionDto']
+
+/** Whether the lookup found an edition whose cover is still being looked up. Shared with the bulk-add queue. */
+export function isCoverPending(result: IsbnLookupResult | undefined): boolean {
+  return result?.edition?.coverStatus === 'Pending'
+}
 
 /**
  * Looks up an ISBN (docs/SPEC.md 8.1). The ISBN comes from the URL (?isbn=…), so a reload or the back
@@ -22,5 +28,7 @@ export function useIsbnLookup(isbn13: string | null) {
     queryFn: () => unwrap(api.POST('/api/lookup/isbn', { body: { isbn: isbn13 ?? '' } })),
     enabled: isbn13 !== null,
     retry: false,
+    // The preview shows the placeholder until the background cover lookup finishes (cover-polling.ts).
+    refetchInterval: (q) => coverPollInterval(isCoverPending(q.state.data), q.state.dataUpdateCount),
   })
 }

@@ -1,4 +1,6 @@
 using Verso.Application.Common;
+using Verso.Application.Covers;
+using Verso.Domain.Catalog;
 
 namespace Verso.Application.Books;
 
@@ -10,13 +12,23 @@ public sealed class GetEdition(IEditionRepository editions)
 }
 
 /// <summary>Adds a manually entered edition to the shared catalog, without a copy.</summary>
-public sealed class CreateEdition(EditionWriter editionWriter, IUnitOfWork unitOfWork, TimeProvider time)
+public sealed class CreateEdition(EditionWriter editionWriter, ICoverQueue coverQueue, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<EditionDto> HandleAsync(EditionInput input, CancellationToken cancellationToken)
     {
         var edition = await editionWriter.CreateAsync(input, time.GetUtcNow(), cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken); // also reads back the new Version
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        QueueCover(coverQueue, edition);
         return edition.ToDto();
+    }
+
+    /// <summary>A new edition with an ISBN waits for its cover in the background (docs/SPEC.md 10.3).</summary>
+    internal static void QueueCover(ICoverQueue coverQueue, Edition edition)
+    {
+        if (edition.CoverStatus == CoverStatus.Pending)
+        {
+            coverQueue.Enqueue(edition.Id);
+        }
     }
 }
 

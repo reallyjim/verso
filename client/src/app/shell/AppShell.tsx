@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import { AppSidebar } from '@/app/shell/AppSidebar'
+import { Attribution } from '@/features/about/components/Attribution'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 
@@ -20,6 +21,9 @@ export function AppShell() {
         <div className="flex-1 p-4 md:p-6">
           <Outlet />
         </div>
+        <footer className="border-t px-4 py-3 md:px-6">
+          <Attribution />
+        </footer>
       </SidebarInset>
     </SidebarProvider>
   )

@@ -31,6 +31,11 @@ public sealed class SkiaImageProcessor : IImageProcessor
             throw new InvalidImageException("The picture's dimensions are too large.");
         }
 
+        if (width < CoverLimits.MinSide || height < CoverLimits.MinSide)
+        {
+            throw new InvalidImageException($"The picture is too small. Use one at least {CoverLimits.MinSide} pixels on each side.");
+        }
+
         var info = new SKImageInfo(width, height, SKImageInfo.PlatformColorType, SKAlphaType.Premul);
         using var decoded = new SKBitmap(info);
         if (codec.GetPixels(info, decoded.GetPixels()) != SKCodecResult.Success)
