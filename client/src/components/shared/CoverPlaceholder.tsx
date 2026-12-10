@@ -28,16 +28,20 @@ export function CoverPlaceholder({ title, author, className }: CoverPlaceholderP
       // color-mix blends two theme colors; the variable names are fixed, so this is not a free-form style.
       style={{ backgroundColor: `color-mix(in oklch, var(--chart-${String(tone)}) 30%, var(--muted))` }}
       className={cn(
-        '@container flex aspect-[2/3] w-full flex-col justify-between gap-[4cqw] overflow-hidden rounded-md border p-[8cqw] text-foreground',
+        '@container aspect-[2/3] w-full shrink-0 overflow-hidden rounded-md border text-foreground',
         className,
       )}
     >
-      <span className="line-clamp-5 font-heading text-[13cqw] leading-tight font-semibold break-words">
-        {title}
-      </span>
-      {author && (
-        <span className="line-clamp-2 text-[9cqw] leading-tight break-words opacity-80">{author}</span>
-      )}
+      {/* cqw resolves against the nearest *ancestor* container, never the element itself, so the padding and
+          gap that use it live on this inner box (on the frame they would fall back to viewport units). */}
+      <div className="flex h-full w-full flex-col justify-between gap-[4cqw] p-[8cqw]">
+        <span className="line-clamp-5 font-heading text-[13cqw] leading-tight font-semibold break-words">
+          {title}
+        </span>
+        {author && (
+          <span className="line-clamp-2 text-[9cqw] leading-tight break-words opacity-80">{author}</span>
+        )}
+      </div>
     </div>
   )
 }
