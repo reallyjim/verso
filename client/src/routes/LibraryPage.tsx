@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CopyCard } from '@/features/books/components/CopyCard'
 import { useCopyList } from '@/features/books/hooks/useCopies'
 import { ActiveFilters } from '@/features/library/components/ActiveFilters'
+import type { CopySort, SortDirection } from '@/features/books/labels'
 import { CopyTable } from '@/features/library/components/CopyTable'
 import { LibraryMenu } from '@/features/library/components/LibraryMenu'
 import { FiltersSheet } from '@/features/library/components/FiltersSheet'
@@ -42,6 +43,14 @@ export function LibraryPage() {
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useCopyList(toListQuery(view))
   const page = view.page ?? 1
   const narrowed = isNarrowed(view)
+
+  // Shared by the sort dropdown and the list view's column headers, so both write the URL the same way.
+  function changeOrder(order: { sort: CopySort; dir: SortDirection }) {
+    // The default order is left out of the URL, so "/?q=dune" stays short.
+    const defaultOrder = effectiveSort({ q: view.q })
+    const isDefault = order.sort === defaultOrder.sort && order.dir === defaultOrder.dir
+    update(isDefault ? { sort: undefined, dir: undefined } : order)
+  }
 
   return (
     <section aria-labelledby="library-heading" className="flex flex-col gap-4">
@@ -91,16 +100,7 @@ export function LibraryPage() {
         />
         <FiltersSheet view={view} onApply={update} />
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <SortSelect
-            value={effectiveSort(view)}
-            searching={Boolean(view.q)}
-            onChange={(order) => {
-              // The default order is left out of the URL, so "/?q=dune" stays short.
-              const defaultOrder = effectiveSort({ q: view.q })
-              const isDefault = order.sort === defaultOrder.sort && order.dir === defaultOrder.dir
-              update(isDefault ? { sort: undefined, dir: undefined } : order)
-            }}
-          />
+          <SortSelect value={effectiveSort(view)} searching={Boolean(view.q)} onChange={changeOrder} />
           <ViewToggle
             value={view.view ?? 'grid'}
             onChange={(presentation) => update({ view: presentation, page: view.page })}
@@ -131,7 +131,12 @@ export function LibraryPage() {
       ) : (
         <>
           {view.view === 'list' ? (
-            <CopyTable copies={data.items} busy={isPlaceholderData} />
+            <CopyTable
+              copies={data.items}
+              busy={isPlaceholderData}
+              order={effectiveSort(view)}
+              onSort={changeOrder}
+            />
           ) : (
             <ul
               aria-label="Books"

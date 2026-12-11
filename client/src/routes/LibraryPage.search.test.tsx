@@ -221,6 +221,31 @@ describe('LibraryPage: search, filters, sort and view', () => {
     expect(router.state.location.search).toBe('?view=list')
   })
 
+  it('sorts the list view by clicking a column header, reversing on a second click', async () => {
+    server.use(signedInAs(member), libraryApi().handler)
+    const { router } = renderRoute('/?view=list')
+    const user = userEvent.setup()
+
+    const table = await screen.findByRole('table', { name: 'Books' })
+    // Newest first is the default, which is not a column here, so no header is marked as sorted.
+    expect(within(table).getByRole('columnheader', { name: 'Title' })).not.toHaveAttribute('aria-sort')
+
+    await user.click(within(table).getByRole('button', { name: 'Title' }))
+    expect(router.state.location.search).toBe('?sort=Title&dir=Asc&view=list')
+    expect(within(table).getByRole('columnheader', { name: 'Title' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    )
+
+    await user.click(within(table).getByRole('button', { name: 'Title' }))
+    expect(router.state.location.search).toBe('?sort=Title&dir=Desc&view=list')
+    expect(within(table).getByRole('columnheader', { name: 'Title' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    )
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveDisplayValue('Title (Z to A)')
+  })
+
   it('explains when nothing matches and clears the search and filters, keeping the sort', async () => {
     server.use(signedInAs(member), libraryApi().handler)
     const { router } = renderRoute('/?q=zzz&rare=true&sort=Title')

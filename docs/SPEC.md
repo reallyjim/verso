@@ -261,7 +261,7 @@ Live camera scanning in the browser requires a secure context (HTTPS, or `localh
 
 **Filters:** author, tag, format, condition, reading status, signed, first edition, rare/collectible, location, publication-year range, date-acquired range.
 
-**Sort:** title, author (sort name), tag (the copy's alphabetically first tag; there is no genre field), publication year, date added, date acquired, page count; ascending or descending.
+**Sort:** title, author (sort name), tag (the copy's alphabetically first tag; there is no genre field), publication year, date added, date acquired, page count; ascending or descending. In the list view the Title, Author and Year column headers sort too: a click sorts by that column in its natural direction, a second click reverses it, and an arrow shows the direction (`aria-sort` for screen readers).
 
 **Presentation:** paginated grid of cover cards (default 24 per page) with a list-view toggle. Flag badges (Signed, First Edition, Rare) appear on cards.
 
