@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client'
 import { ErrorState, LoadingState } from '@/components/shared/PageStates'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { CoverInfo } from '@/features/books/components/CoverInfo'
 import { BookForm } from '@/features/books/components/BookForm'
 import { useCopy } from '@/features/books/hooks/useCopies'
 import { useUpdateCopy } from '@/features/books/hooks/useCopyMutations'
@@ -57,6 +58,8 @@ export function EditBookPage() {
           </AlertDescription>
         </Alert>
       )}
+      {/* Outside the form on purpose: "Refresh cover" acts on the edition at once and is not part of "Save". */}
+      <CoverInfo copy={copy} />
       <BookForm
         key={formKey}
         defaultValues={fromCopy(copy)}

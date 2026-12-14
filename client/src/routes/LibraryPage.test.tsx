@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { member, problem, signedInAs } from '@/test/auth-handlers'
 import { copyList, hobbit, manySummaries, summaryOf } from '@/test/book-fixtures'
 import { server } from '@/test/msw-server'
@@ -59,10 +59,13 @@ describe('LibraryPage', () => {
         return HttpResponse.json({ items, total: 30, page: Number(page), pageSize: 24 })
       }),
     )
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     const { router } = renderRoute('/')
 
     expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Next' }))
+    // The new page starts at the top, not wherever the pager was.
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
 
     expect(await screen.findByRole('link', { name: 'Book 30' })).toBeInTheDocument()
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()

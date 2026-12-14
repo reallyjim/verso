@@ -53,6 +53,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Signed, first-edition and rare/collectible flags, plus custom tags
 - Search, filter and sort, with state kept in the URL
 - Cover lookup through a free fallback chain, local caching, a generated placeholder, and photo upload (section 10)
+- Summary page: oldest and newest editions, most popular authors, books by era, format mix and signed books (section 12.6)
 - JSON and CSV export
 - Docker Compose deployment
 
@@ -303,7 +304,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 ### 10.4 Retrying
 
 - An edition marked `NotFound` is not retried automatically for 7 days.
-- **Refresh cover** (copy detail) is offered when the edition has no cover or only an `OtherEdition` cover. It sets the edition back to `Pending` and queues it (`POST /api/editions/{id}/cover/refresh`). An existing cover is replaced only by one from a different, better step; if nothing better is found, the current cover stays.
+- **Refresh cover** (copy detail and edit page) is offered when the edition has no cover or only an `OtherEdition` cover. It sets the edition back to `Pending` and queues it (`POST /api/editions/{id}/cover/refresh`). An existing cover is replaced only by one from a different, better step; if nothing better is found, the current cover stays.
 - **Find missing covers** (library page menu) queues every edition in the current library that is `NotFound` for more than 7 days or still `Pending` (`POST /api/covers/find-missing`, which returns the number queued). It never touches an edition that already has a cover.
 
 ### 10.5 Validation, storage and safety
@@ -343,6 +344,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Lookup | `POST /api/lookup/isbn` (body: `{ isbn }`; returns an edition preview and whether the library already owns it) |
 | About | `GET /api/about` (which optional data sources are configured, for the footer's attribution) |
 | Facets | `GET /api/facets` (authors, tags, locations, formats for filter controls) |
+| Summary | `GET /api/summary` (all Summary page sections for the current library in one response; section 12.6) |
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
@@ -370,7 +372,7 @@ client/
 ├── src/
 │   ├── app/                 # App shell, providers (QueryClient, Router), error boundary
 │   ├── routes/              # Route components, one per page
-│   ├── features/            # Feature folders: library, books, lookup, bulk-add, admin, auth, export
+│   ├── features/            # Feature folders: library, books, lookup, bulk-add, summary, admin, auth, export
 │   │   └── <feature>/       #   components/, hooks/ (query + mutation hooks), schemas.ts
 │   ├── components/
 │   │   ├── ui/              # shadcn/ui components (added with the shadcn CLI; owned by the repo)
@@ -389,7 +391,7 @@ client/
 ### 12.3 State and data rules
 
 - **Server data lives in TanStack Query**, not in component state, Context or a store. There are no `useEffect` calls that fetch data.
-- Query keys follow one convention: `['copies', 'list', filters]`, `['copies', 'detail', id]`, `['facets']`, `['auth', 'me']`, and so on. Mutations invalidate the affected keys instead of updating the UI by hand.
+- Query keys follow one convention: `['copies', 'list', filters]`, `['copies', 'detail', id]`, `['facets']`, `['summary']`, `['auth', 'me']`, and so on. Mutations invalidate the affected keys instead of updating the UI by hand.
 - **View state lives in the URL** (section 9). Ephemeral UI state (dialog open, hover) lives in `useState`.
 - Forms use React Hook Form with a Zod schema. Server validation errors (problem details) are mapped back onto the matching fields.
 - Auth state is the `['auth', 'me']` query. A global handler for 401 responses clears it and routes to `/login`.
@@ -406,7 +408,8 @@ client/
 | `/books/new` | Add book: ISBN field with Lookup; edition preview; manual form fallback |
 | `/books/bulk` | Bulk add: handheld scanner, typed or pasted ISBNs build a session queue with session defaults; review and save |
 | `/books/:copyId` | Copy detail: all edition and copy fields, cover, flags |
-| `/books/:copyId/edit` | Edit: signed checkbox reveals the context note; tag editor; cover upload |
+| `/books/:copyId/edit` | Edit: signed checkbox reveals the context note; tag editor; cover upload, cover note with "Refresh cover" |
+| `/summary` | Summary: oldest and newest editions, most popular authors, books by era, format mix, signed books (section 12.6) |
 | `/export` | Choose JSON or CSV; optionally export the current filter results |
 | `/admin/users` | List, disable and enable users |
 | `/admin/invitations` | Create, copy and revoke invitations |
@@ -425,6 +428,37 @@ Destructive actions (delete copy, revoke invitation, disable user) require a con
 - **Restyling from a purchased or downloaded HTML template (later):** rebuild screens one at a time with shadcn components in the template's style. Extract its colors, fonts, radii and spacing into the theme variables first, then rebuild the layout. Do not copy markup 1:1, do not carry over jQuery or template JavaScript, and replace the template's fonts, icons and demo images unless their license allows reuse. Compare against screenshots of the template after each screen.
 - **Purchased blocks (later):** acceptable if they are plain React components installable through the shadcn CLI and work in a Vite SPA (not tied to Next.js features such as server components or `next/image`). Templates built for Next.js or Astro are treated as design reference, not drop-in code.
 - Responsive from phone width up (single column on mobile, multi-column grid on desktop). Target WCAG 2.1 AA for the core flows. Use shadcn/Radix primitives for dialogs, menus and form controls so keyboard and screen-reader behavior comes built in.
+
+### 12.6 Summary page
+
+A read-only page at `/summary`, linked from the main navigation, that shows the shape of the current library at a glance. It is a view over data the app already has; it adds no fields to the domain model.
+
+**Definitions**
+- Every number is scoped to the current library.
+- A count is a count of **copies** unless a section says otherwise. "Editions" means distinct editions, so two copies of one edition appear once in the oldest and newest lists.
+- **Year always means the edition's `PublicationYear`**, the year of the printing the user owns, not the original publication year of the work. A 2015 reprint of a 1937 novel counts as 2015. The page says so under the era chart and the oldest/newest lists (open item in section 20).
+- An edition with no publication year is left out of the year-based sections. Each of those sections says "Based on N of M" when anything was left out, so a gap is not mistaken for a trend.
+
+**Page header:** the title "Summary" and the total number of copies. A library with no copies shows one empty state with a link to `/books/new`, and none of the sections below.
+
+**Sections (one card each)**
+
+1. **Oldest and newest editions.** Two lists of 5 editions each, ordered by `PublicationYear` ascending and descending. Ties are broken by title. Each row shows the cover (or placeholder), title, first author and year, and links to the detail page of that edition's earliest-added copy. If the library has 10 or fewer editions with a year, the two lists overlap; show both anyway.
+2. **Most popular authors.** The top 10 people with Role = Author (editors, illustrators and translators are not counted), ranked by number of copies. Each row shows the name, the copy count as a bar, and the number of distinct editions as a secondary figure. Ties are ordered by `SortName`. A row links to the library list filtered to that author.
+3. **Books by era.** A column chart of copies per decade of `PublicationYear`. Decades from 1900 onward are shown individually. Everything before 1900 is collapsed into one "Before 1900" bar. The chart covers every decade from the first to the last one that has a book, including empty decades as zero, so gaps are visible. A bar links to the library list filtered to that publication-year range ("Before 1900" filters to year 1899 and earlier).
+4. **Format mix.** Copies per `Format` (Hardcover, Paperback, MassMarketPaperback, Ebook, Audiobook) as a donut or bar chart, with each count and percentage listed beside it. Formats with no copies are omitted. A segment links to the library list filtered to that format.
+5. **Signed books.** The number and percentage of copies with `IsSigned`, then up to 6 signed copies, most recently added first, each with cover, title, author and the first line of `SignedNotes` when present. A "View all signed" link opens the library list filtered to signed.
+
+**API**
+- `GET /api/summary` returns every section above in one response, so the page makes one request and the sections appear together. The response contains: `totalCopies`; `editionsWithYear` and `editionsTotal`; `oldest` and `newest` (lists of edition summaries with cover ID, title, first author, year and the copy ID to link to); `authors` (person ID, name, copy count, edition count); `eras` (decade start, copy count, with the "before 1900" bucket flagged); `formats` (format, copy count); and `signed` (count, plus the recent copies).
+- The aggregates are computed in Postgres with `GROUP BY` queries scoped by library. No caching or precomputation is needed at this size.
+- All five queries run against the same library scope as the list endpoints, so the isolation rules of section 7 apply unchanged.
+
+**Frontend**
+- One TanStack Query call, key `['summary']`. Any mutation that creates, edits or deletes a copy or edition invalidates it.
+- Charts use the shadcn/ui `chart` component (built on Recharts), added with the shadcn CLI so they follow the theme variables in light and dark mode. Colour is never the only carrier of meaning: every chart has labels or values on the data itself, an `aria-label`, and the numbers are also available as text (a visually hidden table or the adjacent list).
+- Each card handles loading (skeleton), empty and error states on its own; one failed section does not blank the page. Every card is a complete tab stop for keyboard users, and bar, segment and row links are real links.
+- The page layout is a responsive grid: one column on a phone, two on a tablet and wider.
 
 ## 13. Export
 
@@ -480,11 +514,12 @@ Secrets are never logged and never committed. The app fails fast at startup with
 - *Domain tests:* `Isbn` parsing and checksum, invariants (signed notes, year ranges), tag normalization.
 - *Application tests:* lookup flow (catalog hit, primary success, fallback used, both fail), invitation lifecycle (create, accept, expire, revoke, single-use), with providers faked. Cover resolution: steps run in order, the first valid image wins, a step is skipped when its key or identifier is missing, undersized or 1×1 images count as a miss, `OtherEdition` is flagged, `NotFound` is not retried within 7 days, and editions left `Pending` are re-queued on startup.
 - *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs. That includes cover downloads: tests cover a redirect to a disallowed host, an oversized body, a non-image response, and a private-address URL.
-- *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies.
+- *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies. This includes `/api/summary`.
+- *Summary tests:* with seeded data, verify each aggregate: oldest and newest ordering and tie-breaking, editions with no year excluded, two copies of one edition listed once, author ranking counting only Role = Author, the pre-1900 bucket, empty decades between the first and last as zero, format counts, and signed count and recent list.
 
 **Frontend**
-- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, 401 handling.
-- *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
+- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, the Summary page's loading, empty and per-card error states, 401 handling.
+- *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, the Summary page on seeded data (clicking an era bar opens the library filtered to that decade), and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
 
 ## 18. Acceptance Criteria (v1)
 
@@ -516,6 +551,11 @@ Secrets are never logged and never committed. The app fails fast at startup with
 26. Scanning a shelf of books never delays a row becoming "Found", and the cover worker spaces external requests at least 500 ms apart.
 27. The cover chain never calls a paid service, and skips any step whose key is not configured.
 28. A cover URL that redirects to a host outside the allowlist, or to a private address, is rejected.
+29. `/summary` shows the five oldest and five newest editions by publication year, the ten authors with the most copies, copies per decade, the format mix, and the signed count with recent signed copies. All of it comes from one `GET /api/summary` request and reflects only the current library.
+30. Two copies of the same edition count twice in the author, era and format figures and once in the oldest and newest lists.
+31. Editions with no publication year are excluded from the oldest, newest and era sections, and those sections say "Based on N of M".
+32. Clicking an author, an era bar, a format segment or "View all signed" opens the library list with the matching filter applied, and the count there matches the figure on the Summary page.
+33. After adding, editing or deleting a copy, the Summary page shows the new figures without a manual reload. An empty library shows an empty state with a link to add a book.
 
 ## 19. Learning Notes for the Developer (new to React)
 
@@ -559,3 +599,5 @@ You already know several languages, so the goal is the React mental model, not t
 - Whether to add camera-based scanning (and an installable PWA) once the core works; it requires HTTPS (section 8.6).
 - A quick "Do I already own this?" scan mode for use in a bookstore, which would need phone access outside the home network.
 - Once the library is loaded, measure how many of your books each cover source finds, and decide whether a paid source (for example ISBNdb) is worth adding later (section 10.2).
+- Summary page era: it uses the edition's publication year (the printing). Showing the era of the *work* would need the original publication year from Open Library's work record, stored on the edition (section 12.6).
+- More Summary cards if wanted: books added over time, and a data-completeness list (no location, tags or cover).

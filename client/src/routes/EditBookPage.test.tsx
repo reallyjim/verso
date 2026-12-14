@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { components } from '@/api/generated/schema'
 import { member, problem, signedInAs } from '@/test/auth-handlers'
 import { copyDetail, hobbit } from '@/test/book-fixtures'
@@ -81,5 +81,35 @@ describe('EditBookPage', () => {
 
     expect(await screen.findByDisplayValue('Hall')).toBeInTheDocument()
     expect(screen.queryByText('This book was changed somewhere else')).not.toBeInTheDocument()
+  })
+
+  it('offers to look for a missing cover again, without saving the form', async () => {
+    let refreshed = false
+    let saved = false
+    server.use(
+      signedInAs(member),
+      copyDetail({
+        ...hobbit,
+        edition: { ...hobbit.edition, coverImageId: null, coverStatus: 'NotFound', coverSource: null },
+      }),
+      http.put(`*/api/copies/${hobbit.id}`, () => {
+        saved = true
+        return HttpResponse.json(hobbit)
+      }),
+      http.post(`*/api/editions/${hobbit.edition.id}/cover/refresh`, () => {
+        refreshed = true
+        return HttpResponse.json({ ...hobbit.edition, coverStatus: 'Pending', coverSource: null })
+      }),
+    )
+    renderRoute(`/books/${hobbit.id}/edit`)
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('No cover found.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Refresh cover' }))
+
+    await vi.waitFor(() => {
+      expect(refreshed).toBe(true)
+    })
+    expect(saved).toBe(false)
   })
 })
