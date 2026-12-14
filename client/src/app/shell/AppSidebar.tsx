@@ -1,6 +1,7 @@
 import {
   BookOpenIcon,
   BookPlusIcon,
+  ChartColumnIcon,
   DownloadIcon,
   LibraryIcon,
   MailPlusIcon,
@@ -33,6 +34,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { title: 'Library', to: '/', icon: LibraryIcon },
+  { title: 'Summary', to: '/summary', icon: ChartColumnIcon },
   { title: 'Add book', to: '/books/new', icon: BookPlusIcon },
   { title: 'Bulk add', to: '/books/bulk', icon: ScanBarcodeIcon },
   { title: 'Export', to: '/export', icon: DownloadIcon },

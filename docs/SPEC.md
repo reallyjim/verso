@@ -451,12 +451,13 @@ A read-only page at `/summary`, linked from the main navigation, that shows the 
 
 **API**
 - `GET /api/summary` returns every section above in one response, so the page makes one request and the sections appear together. The response contains: `totalCopies`; `editionsWithYear` and `editionsTotal`; `oldest` and `newest` (lists of edition summaries with cover ID, title, first author, year and the copy ID to link to); `authors` (person ID, name, copy count, edition count); `eras` (decade start, copy count, with the "before 1900" bucket flagged); `formats` (format, copy count); and `signed` (count, plus the recent copies).
+- Era buckets: the "before 1900" bucket is sent with `isBefore1900: true` and a nominal `decadeStart` of 1800; clients use the flag. Format percentages are of the copies that have a format, and the card says "Based on N of M" when some have none. The signed list's `signedNotesFirstLine` is the first line of the note, or null.
 - The aggregates are computed in Postgres with `GROUP BY` queries scoped by library. No caching or precomputation is needed at this size.
 - All five queries run against the same library scope as the list endpoints, so the isolation rules of section 7 apply unchanged.
 
 **Frontend**
 - One TanStack Query call, key `['summary']`. Any mutation that creates, edits or deletes a copy or edition invalidates it.
-- Charts use the shadcn/ui `chart` component (built on Recharts), added with the shadcn CLI so they follow the theme variables in light and dark mode. Colour is never the only carrier of meaning: every chart has labels or values on the data itself, an `aria-label`, and the numbers are also available as text (a visually hidden table or the adjacent list).
+- Charts use the shadcn/ui `chart` component (built on Recharts), added with the shadcn CLI so they follow the theme variables in light and dark mode. Only the era column chart is a Recharts chart; the author and format cards are linked rows with CSS bars, which are real links and read as text. The generated `chart.tsx` is trimmed to the container (the tooltip and legend helpers are not used). Colour is never the only carrier of meaning: every chart has labels or values on the data itself, an `aria-label`, and the numbers are also available as text (a visually hidden table or the adjacent list).
 - Each card handles loading (skeleton), empty and error states on its own; one failed section does not blank the page. Every card is a complete tab stop for keyboard users, and bar, segment and row links are real links.
 - The page layout is a responsive grid: one column on a phone, two on a tablet and wider.
 

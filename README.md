@@ -375,8 +375,8 @@ npx playwright install chromium           # once
 npm run e2e                               # or: E2E_BASE_URL=http://localhost:5173 npm run e2e
 ```
 
-The sign-in, admin, book, search, lookup, bulk-add and export tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

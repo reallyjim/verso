@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tags": {
         parameters: {
             query?: never;
@@ -799,6 +815,67 @@ export interface components {
         SortDirection: "Asc" | "Desc" | null;
         /** Format: binary */
         Stream: string;
+        SummaryAuthor: {
+            /** Format: uuid */
+            personId: string;
+            name: string;
+            /** Format: int32 */
+            copies: number;
+            /** Format: int32 */
+            editions: number;
+        };
+        SummaryDto: {
+            /** Format: int32 */
+            totalCopies: number;
+            /** Format: int32 */
+            editionsTotal: number;
+            /** Format: int32 */
+            editionsWithYear: number;
+            oldest: components["schemas"]["SummaryEdition"][];
+            newest: components["schemas"]["SummaryEdition"][];
+            authors: components["schemas"]["SummaryAuthor"][];
+            eras: components["schemas"]["SummaryEra"][];
+            formats: components["schemas"]["SummaryFormat"][];
+            signed: components["schemas"]["SummarySigned"];
+        };
+        SummaryEdition: {
+            /** Format: uuid */
+            editionId: string;
+            /** Format: uuid */
+            copyId: string;
+            title: string;
+            author: null | string;
+            /** Format: int32 */
+            year: number;
+            /** Format: uuid */
+            coverImageId: null | string;
+        };
+        SummaryEra: {
+            /** Format: int32 */
+            decadeStart: number;
+            /** Format: int32 */
+            copies: number;
+            isBefore1900: boolean;
+        };
+        SummaryFormat: {
+            format: components["schemas"]["BookFormat"];
+            /** Format: int32 */
+            copies: number;
+        };
+        SummarySigned: {
+            /** Format: int32 */
+            count: number;
+            recent: components["schemas"]["SummarySignedCopy"][];
+        };
+        SummarySignedCopy: {
+            /** Format: uuid */
+            copyId: string;
+            title: string;
+            author: null | string;
+            /** Format: uuid */
+            coverImageId: null | string;
+            signedNotesFirstLine: null | string;
+        };
         UpdateCopyCommand: {
             /** Format: uint32 */
             version: number;
@@ -1665,6 +1742,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Facets"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryDto"];
                 };
             };
             /** @description Unauthorized */

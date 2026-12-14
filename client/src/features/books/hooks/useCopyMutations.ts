@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { copyKeys, facetKeys, tagKeys } from '@/features/books/hooks/book-keys'
+import { copyKeys, facetKeys, summaryKeys, tagKeys } from '@/features/books/hooks/book-keys'
 import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
 
 type CreateCopyCommand = components['schemas']['CreateCopyCommand']
@@ -22,6 +22,7 @@ function useInvalidateBooks() {
       queryClient.invalidateQueries({ queryKey: copyKeys.all }),
       queryClient.invalidateQueries({ queryKey: tagKeys.all }),
       queryClient.invalidateQueries({ queryKey: facetKeys.all }),
+      queryClient.invalidateQueries({ queryKey: summaryKeys.all }),
       queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
     ])
 }
@@ -78,6 +79,7 @@ export function useDeleteCopy(id: string) {
         queryClient.invalidateQueries({ queryKey: copyKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: tagKeys.all }),
         queryClient.invalidateQueries({ queryKey: facetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: summaryKeys.all }),
         queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
       ])
     },

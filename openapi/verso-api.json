@@ -1096,6 +1096,36 @@
         }
       }
     },
+    "/api/summary": {
+      "get": {
+        "tags": [
+          "Summary"
+        ],
+        "operationId": "GetSummary",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tags": {
       "get": {
         "tags": [
@@ -3505,6 +3535,228 @@
         "type": "string",
         "format": "binary"
       },
+      "SummaryAuthor": {
+        "required": [
+          "personId",
+          "name",
+          "copies",
+          "editions"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SummaryDto": {
+        "required": [
+          "totalCopies",
+          "editionsTotal",
+          "editionsWithYear",
+          "oldest",
+          "newest",
+          "authors",
+          "eras",
+          "formats",
+          "signed"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCopies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionsTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionsWithYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oldest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryEdition"
+            }
+          },
+          "newest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryEdition"
+            }
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryAuthor"
+            }
+          },
+          "eras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryEra"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryFormat"
+            }
+          },
+          "signed": {
+            "$ref": "#/components/schemas/SummarySigned"
+          }
+        }
+      },
+      "SummaryEdition": {
+        "required": [
+          "editionId",
+          "copyId",
+          "title",
+          "author",
+          "year",
+          "coverImageId"
+        ],
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SummaryEra": {
+        "required": [
+          "decadeStart",
+          "copies",
+          "isBefore1900"
+        ],
+        "type": "object",
+        "properties": {
+          "decadeStart": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isBefore1900": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SummaryFormat": {
+        "required": [
+          "format",
+          "copies"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/BookFormat"
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SummarySigned": {
+        "required": [
+          "count",
+          "recent"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummarySignedCopy"
+            }
+          }
+        }
+      },
+      "SummarySignedCopy": {
+        "required": [
+          "copyId",
+          "title",
+          "author",
+          "coverImageId",
+          "signedNotesFirstLine"
+        ],
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "signedNotesFirstLine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UpdateCopyCommand": {
         "required": [
           "version",
@@ -3614,6 +3866,9 @@
     },
     {
       "name": "Facets"
+    },
+    {
+      "name": "Summary"
     },
     {
       "name": "Tags"

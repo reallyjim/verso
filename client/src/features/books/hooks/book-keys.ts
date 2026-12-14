@@ -21,3 +21,8 @@ export const tagKeys = {
 export const facetKeys = {
   all: ['facets'] as const,
 }
+
+/** The Summary page's one request (GET /api/summary). Any change to copies or editions can change it. */
+export const summaryKeys = {
+  all: ['summary'] as const,
+}

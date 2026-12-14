@@ -101,3 +101,68 @@ export function lookupAnswers(result: Partial<IsbnLookupResult>, asked: string[]
     return HttpResponse.json({ ...hobbitLookup, isbn13: isbn, ...result })
   })
 }
+
+type Summary = components['schemas']['SummaryDto']
+
+/** A small library's Summary page data (GET /api/summary): one of everything, one edition without a year. */
+export const summaryData: Summary = {
+  totalCopies: 5,
+  editionsTotal: 5,
+  editionsWithYear: 4,
+  oldest: [
+    {
+      editionId: 'e-1',
+      copyId: 'c-1',
+      title: 'The Hobbit',
+      author: 'J. R. R. Tolkien',
+      year: 1937,
+      coverImageId: null,
+    },
+    {
+      editionId: 'e-2',
+      copyId: 'c-2',
+      title: 'Dune',
+      author: 'Frank Herbert',
+      year: 1965,
+      coverImageId: null,
+    },
+  ],
+  newest: [
+    { editionId: 'e-3', copyId: 'c-3', title: 'Neuromancer', author: null, year: 1984, coverImageId: null },
+    {
+      editionId: 'e-2',
+      copyId: 'c-2',
+      title: 'Dune',
+      author: 'Frank Herbert',
+      year: 1965,
+      coverImageId: null,
+    },
+  ],
+  authors: [
+    { personId: 'p-1', name: 'Ursula K. Le Guin', copies: 2, editions: 2 },
+    { personId: 'p-2', name: 'Frank Herbert', copies: 1, editions: 1 },
+  ],
+  eras: [
+    { decadeStart: 1800, copies: 1, isBefore1900: true },
+    { decadeStart: 1900, copies: 0, isBefore1900: false },
+    { decadeStart: 1910, copies: 2, isBefore1900: false },
+  ],
+  formats: [
+    { format: 'Hardcover', copies: 3 },
+    { format: 'Paperback', copies: 1 },
+  ],
+  signed: {
+    count: 2,
+    recent: [
+      {
+        copyId: 'c-9',
+        title: 'A Wizard of Earthsea',
+        author: 'Ursula K. Le Guin',
+        coverImageId: null,
+        signedNotesFirstLine: 'At the launch',
+      },
+    ],
+  },
+}
+
+export const summaryAnswer = (summary: Summary) => http.get('*/api/summary', () => HttpResponse.json(summary))

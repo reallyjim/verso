@@ -17,6 +17,7 @@ public static class ApiRoutes
         BookEndpoints.MapCopies(api.MapGroup("/copies").RequireAuthorization());
         BookEndpoints.MapEditions(api.MapGroup("/editions").RequireAuthorization());
         BookEndpoints.MapFacets(api.MapGroup("/facets").RequireAuthorization());
+        SummaryEndpoints.Map(api.MapGroup("/summary").RequireAuthorization());
         BookEndpoints.MapTags(api.MapGroup("/tags").RequireAuthorization());
         ExportEndpoints.Map(api.MapGroup("/export").RequireAuthorization());
         LookupEndpoints.Map(api.MapGroup("/lookup").RequireAuthorization());

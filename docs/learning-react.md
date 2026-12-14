@@ -511,3 +511,22 @@ shadcn's `DropdownMenu` (Radix) is a menu button with keyboard support built in.
 mutation; the result (how many covers were queued) goes to a toast from the mutation's own `onSuccess`.
 - Docs: https://ui.shadcn.com/docs/components/dropdown-menu
 - Example: `client/src/features/library/components/LibraryMenu.tsx`
+
+## The Summary page
+### One query, several cards that each own their states
+The page makes one request (`useSummary`, key `['summary']`) and passes the result to five cards. Each card
+(`SummaryCard`) turns the query's `status` into its own skeleton, error-with-retry or empty message, so a card
+never has to wait for or hide the others. Think of it as one repository call feeding five view components. The
+query is invalidated by every copy and edition mutation (`useInvalidateBooks`), so the page is current when you
+return to it; nothing is copied into state.
+- Docs: https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation
+- Examples: `client/src/routes/SummaryPage.tsx`, `client/src/features/summary/components/SummaryCard.tsx`
+
+### A chart that is also a list of links: `EraCard`
+shadcn's `chart` is a thin wrapper over Recharts: `ChartContainer` supplies the size and the theme colours
+(`--color-copies` comes from the `ChartConfig`), and you compose Recharts' own `<BarChart>`, `<Bar>` and
+`<XAxis>`. The SVG is hidden from assistive technology (`aria-hidden`) because the same numbers are repeated
+under it as a list of real links, which is what keyboard and screen-reader users get. Clicking a bar uses
+`useNavigate` inside an event handler, the right place for navigation that follows a user action.
+- Docs: https://ui.shadcn.com/docs/components/chart, https://recharts.org/en-US/api/BarChart
+- Examples: `client/src/features/summary/components/EraCard.tsx`, `client/src/features/summary/components/ShareBars.tsx`

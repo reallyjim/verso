@@ -3,6 +3,7 @@ using Verso.Application.Accounts;
 using Verso.Application.Books;
 using Verso.Application.Covers;
 using Verso.Application.Lookup;
+using Verso.Application.Summary;
 
 namespace Verso.Application;
 
@@ -32,6 +33,7 @@ public static class ApplicationRegistration
         services.AddScoped<DeleteCopy>();
         services.AddScoped<ListTags>();
         services.AddScoped<GetFacets>();
+        services.AddScoped<GetSummary>();
         services.AddScoped<ExportCopies>();
         services.AddScoped<GetEdition>();
         services.AddScoped<CreateEdition>();
