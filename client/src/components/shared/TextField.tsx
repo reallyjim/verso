@@ -11,6 +11,9 @@ interface TextFieldProps<T extends FieldValues> {
   type?: 'text' | 'email' | 'password' | 'date'
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
   autoComplete?: string
+  /** "characters" for codes such as an ISBN, so a typed x becomes X on phone keyboards. */
+  autoCapitalize?: HTMLAttributes<HTMLInputElement>['autoCapitalize']
+  spellCheck?: boolean
   placeholder?: string
   description?: string
   className?: string
@@ -30,6 +33,8 @@ export function TextField<T extends FieldValues>({
   type = 'text',
   inputMode,
   autoComplete,
+  autoCapitalize,
+  spellCheck,
   placeholder,
   description,
   className,
@@ -43,6 +48,8 @@ export function TextField<T extends FieldValues>({
         type={type}
         inputMode={inputMode}
         autoComplete={autoComplete}
+        autoCapitalize={autoCapitalize}
+        spellCheck={spellCheck}
         placeholder={placeholder}
         {...inputProps}
         {...form.register(name)}

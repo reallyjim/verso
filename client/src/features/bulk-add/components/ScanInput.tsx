@@ -42,7 +42,10 @@ export function ScanInput({ inputRef, onScan }: ScanInputProps) {
           // Focused on arrival, so the first scan lands here (8.5.2).
           autoFocus
           autoComplete="off"
-          inputMode="numeric"
+          // Not "numeric": an ISBN-10's check digit can be an X, which a phone's number pad does not have.
+          inputMode="text"
+          autoCapitalize="characters"
+          spellCheck={false}
           enterKeyHint="enter"
           aria-describedby="scan-help"
           className="h-12 pl-10 font-mono text-lg"

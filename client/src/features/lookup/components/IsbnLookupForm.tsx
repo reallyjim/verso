@@ -47,7 +47,10 @@ export function IsbnLookupForm({ initialIsbn, isLooking, onLookup }: IsbnLookupF
         form={form}
         name="isbn"
         label="Look up by ISBN"
-        inputMode="numeric"
+        // Not "numeric": an ISBN-10's check digit can be an X, which a phone's number pad does not have.
+        inputMode="text"
+        autoCapitalize="characters"
+        spellCheck={false}
         autoComplete="off"
         description="Type or scan the ISBN from the back cover. We fill in the details for you."
         className="flex-1"

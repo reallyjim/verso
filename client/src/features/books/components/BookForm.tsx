@@ -89,7 +89,10 @@ export function BookForm({
                 form={form}
                 name="isbn"
                 label="ISBN"
-                inputMode="numeric"
+                // Not "numeric": an ISBN-10's check digit can be an X, which a phone's number pad does not have.
+                inputMode="text"
+                autoCapitalize="characters"
+                spellCheck={false}
                 description="ISBN-10 or ISBN-13; hyphens are fine."
               />
               <SelectField
