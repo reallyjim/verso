@@ -1,5 +1,4 @@
 import {
-  BookOpenIcon,
   BookPlusIcon,
   ChartColumnIcon,
   DownloadIcon,
@@ -54,9 +53,8 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link to="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <BookOpenIcon className="size-4" aria-hidden="true" />
-                </div>
+                {/* The small mark from client/public; the "Verso" text beside it names the link. */}
+                <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
                 <span className="truncate font-heading text-base font-semibold">Verso</span>
               </Link>
             </SidebarMenuButton>
