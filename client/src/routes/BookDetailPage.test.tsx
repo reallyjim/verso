@@ -14,7 +14,8 @@ describe('BookDetailPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'The Hobbit', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('J. R. R. Tolkien')).toBeInTheDocument()
-    expect(screen.getByText('To Jim, best wishes')).toBeInTheDocument()
+    // The signature is set in italics so it stands out from the rest of the page.
+    expect(screen.getByText('To Jim, best wishes')).toHaveClass('italic')
     expect(screen.getByText('9780261102217')).toBeInTheDocument()
     expect(screen.getByText('Good')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Flags' })).getByText('Signed')).toBeInTheDocument()

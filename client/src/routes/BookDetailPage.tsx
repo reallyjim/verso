@@ -143,7 +143,7 @@ function BookDetail({ copy }: { copy: Copy }) {
           <h2 id="signed-heading" className="font-heading font-semibold">
             Signature
           </h2>
-          <p className="whitespace-pre-line">{copy.signedNotes}</p>
+          <p className="whitespace-pre-line italic">{copy.signedNotes}</p>
         </section>
       )}
 
