@@ -4,6 +4,8 @@ import { SummaryCard } from '@/features/summary/components/SummaryCard'
 import type { Summary, SummaryEdition } from '@/features/summary/hooks/useSummary'
 import type { QueryState } from '@/features/summary/query-state'
 
+// The single mobile column is minmax(0, 1fr) and its cells min-w-0: otherwise a long title widens the
+// column past the card and pushes the year out of view.
 function EditionRow({ edition }: { edition: SummaryEdition }) {
   return (
     <li>
@@ -18,7 +20,7 @@ function EditionRow({ edition }: { edition: SummaryEdition }) {
           <span className="block truncate font-medium">{edition.title}</span>
           <span className="block truncate text-muted-foreground">{edition.author ?? 'Unknown author'}</span>
         </span>
-        <span className="text-muted-foreground tabular-nums">{edition.year}</span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">{edition.year}</span>
       </Link>
     </li>
   )
@@ -48,8 +50,8 @@ export function EditionListCard({ summary, query }: { summary: Summary | undefin
       className="md:col-span-2"
     >
       {summary && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
             <h3 className="mb-1 font-medium">Oldest</h3>
             <ul className="flex flex-col gap-1">
               {summary.oldest.map((edition) => (
@@ -57,7 +59,7 @@ export function EditionListCard({ summary, query }: { summary: Summary | undefin
               ))}
             </ul>
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="mb-1 font-medium">Newest</h3>
             <ul className="flex flex-col gap-1">
               {summary.newest.map((edition) => (
