@@ -5,6 +5,10 @@ export interface ToastMessage {
   title: string
   description?: string
   variant: 'default' | 'destructive'
+  /** How long it stays, in milliseconds; the Toaster's default when absent. */
+  duration?: number
+  /** A button on the toast, such as "Undo". Selecting it runs `onClick` and dismisses the toast. */
+  action?: { label: string; onClick: () => void }
 }
 
 /**

@@ -309,7 +309,10 @@ public class CoverApiTests(PostgresDatabase database) : ApiTestBase(database)
 
         await client.PostAsync($"/api/copies/{id}/cover", Upload(TestImages.Make(100, 100)));
         Assert.Single(StoredFiles());
+        // Deleting only moves the copy to the Trash, so its photo is kept until the copy is deleted for good.
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/copies/{id}")).StatusCode);
+        Assert.Single(StoredFiles());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/trash/{id}")).StatusCode);
         Assert.Empty(StoredFiles());
     }
 

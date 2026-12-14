@@ -20,6 +20,12 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
     /// <summary>The name of the query filter that scopes data to the current library.</summary>
     public const string LibraryFilter = "Library";
 
+    /// <summary>
+    /// The name of the query filter that hides copies in the Trash (docs/SPEC.md 12.8). Only the Trash
+    /// queries switch it off, with <c>IgnoreQueryFilters([NotTrashedFilter])</c>, which keeps the library filter on.
+    /// </summary>
+    public const string NotTrashedFilter = "NotTrashed";
+
     public DbSet<Library> Libraries => Set<Library>();
 
     public DbSet<Edition> Editions => Set<Edition>();
@@ -86,7 +92,9 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VersoDbContext).Assembly);
 
-        modelBuilder.Entity<Copy>().HasQueryFilter(LibraryFilter, c => c.LibraryId == CurrentLibraryId);
+        modelBuilder.Entity<Copy>()
+            .HasQueryFilter(LibraryFilter, c => c.LibraryId == CurrentLibraryId)
+            .HasQueryFilter(NotTrashedFilter, c => c.DeletedAt == null);
         modelBuilder.Entity<Tag>().HasQueryFilter(LibraryFilter, t => t.LibraryId == CurrentLibraryId);
         modelBuilder.Entity<CopyTag>().HasQueryFilter(LibraryFilter, ct => ct.LibraryId == CurrentLibraryId);
     }

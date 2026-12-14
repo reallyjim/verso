@@ -38,6 +38,12 @@ public sealed class VersoSettings
     /// <summary>Overrides https://covers.openlibrary.org/, for the same purpose. Normally unset.</summary>
     public string? OpenLibraryCoversBaseUrl { get; set; }
     public string CoversPath { get; set; } = "/data/covers";
+    /// <summary>Days a deleted copy stays in the Trash (TRASH_RETENTION_DAYS, default 30). Below 1 is invalid.</summary>
+    public int TrashRetentionDays { get; set; } = DefaultTrashRetentionDays;
+
+    public const int DefaultTrashRetentionDays = 30;
+    public const string TrashRetentionDaysKey = "TRASH_RETENTION_DAYS";
+
     public string? AdminEmail { get; set; }
     public string? AdminInitialPassword { get; set; }
 
@@ -68,6 +74,10 @@ public sealed class VersoSettings
         OpenLibraryBaseUrl = Read(configuration, OpenLibraryBaseUrlKey);
         OpenLibraryCoversBaseUrl = Read(configuration, OpenLibraryCoversBaseUrlKey);
         CoversPath = Read(configuration, "COVERS_PATH") ?? "/data/covers";
+        // A value that is not a whole number becomes 0, which the validator reports by name.
+        TrashRetentionDays = Read(configuration, TrashRetentionDaysKey) is { } days
+            ? (int.TryParse(days, out var parsed) ? parsed : 0)
+            : DefaultTrashRetentionDays;
         AdminEmail = Read(configuration, "ADMIN_EMAIL");
         AdminInitialPassword = Read(configuration, "ADMIN_INITIAL_PASSWORD");
     }

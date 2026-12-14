@@ -4,6 +4,7 @@ using Verso.Application.Books;
 using Verso.Application.Covers;
 using Verso.Application.Lookup;
 using Verso.Application.Summary;
+using Verso.Application.Trash;
 
 namespace Verso.Application;
 
@@ -32,6 +33,11 @@ public static class ApplicationRegistration
         services.AddScoped<CreateCopiesBatch>();
         services.AddScoped<UpdateCopy>();
         services.AddScoped<DeleteCopy>();
+        services.AddScoped<ListTrash>();
+        services.AddScoped<RestoreCopy>();
+        services.AddScoped<DeleteCopyForever>();
+        services.AddScoped<EmptyTrash>();
+        services.AddScoped<PurgeExpiredTrash>();
         services.AddScoped<ListTags>();
         services.AddScoped<GetFacets>();
         services.AddScoped<GetSummary>();

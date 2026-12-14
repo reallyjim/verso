@@ -4,7 +4,7 @@
 
 **Verso** is a web application for cataloguing a personal book library. A user adds books manually or by ISBN lookup, records details about the physical copy they own (condition, location, signed status), and searches and filters the collection.
 
-The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **single-owner application today** (one person's library, accounts by invitation only), designed to be **multi-library ready** so family members could later have their own libraries without a rewrite. No multi-library UI is built in v1.
+The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **shared-library application**: one library that everyone with an account belongs to, accounts by invitation only, each person being an Admin, a Member or a Viewer of that library (section 7). It is designed to be **multi-library ready**, so separate libraries (for example for another household) could be added later without a rewrite. No multi-library UI is built in v1.
 
 The developer is the sole maintainer, is an experienced C#/.NET developer, and is new to React. The spec therefore favors few dependencies, strong conventions, generated code over hand-written glue, and includes learning notes (section 19).
 
@@ -54,6 +54,9 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Search, filter and sort, with state kept in the URL
 - Cover lookup through a free fallback chain, local caching, a generated placeholder, and photo upload (section 10)
 - Summary page: oldest and newest editions, most popular authors, books by era, format mix and signed books (section 12.6)
+- Needs attention page: books with missing details or possible duplicates, for Members and Admins (section 12.7)
+- Trash and undo: deleted copies are kept for 30 days and can be restored, for Members and Admins (section 12.8)
+- Activity log: who changed what and when, visible to Admins only (section 12.9)
 - JSON and CSV export
 - Docker Compose deployment
 
@@ -130,6 +133,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `ReadingStatus` (Unread, Reading, Read, DidNotFinish), `PersonalRating` (1–5, nullable)
 - `PersonalNotes` (text)
 - `UserCoverImageId` (nullable; user photo overrides the edition cover when set)
+- `DeletedAt` (nullable), `DeletedByUserId` (nullable): set while the copy is in the Trash (section 12.8)
 - `CreatedAt`, `UpdatedAt`, concurrency token (Postgres `xmin`)
 
 **Invitation** (aggregate root)
@@ -138,6 +142,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 ### 5.2 Supporting entities and value objects
 - `Person` (shared): `PersonId`, `Name`, `SortName` ("Tolkien, J. R. R."), `ProviderKey` (nullable). Deduplicated by normalized name plus provider key when available.
 - `Tag`: library-scoped, `Name` unique per library (case-insensitive). Created implicitly when first used.
+- `ActivityEntry`: append-only record of a change, for the Admin activity log (section 12.9). `ActivityEntryId`, `LibraryId`, `OccurredAt`, `UserId` (nullable: null means **System**, for automatic actions with no signed-in user), `UserEmail` (copied at the time so the entry stays readable; null for System), `Action`, `EntityType` (Copy, Edition, Invitation, User, Library), `EntityId` (nullable), `Summary` (one readable line), `Details` (jsonb, nullable).
 - `Isbn` value object: normalizes input (strips hyphens and spaces, uppercases an `X` check digit), validates the checksum, converts ISBN-10 to ISBN-13, and exposes both forms.
 - `Money` value object: amount plus ISO currency code.
 
@@ -148,6 +153,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `PersonalRating` is between 1 and 5.
 - `Isbn13` is unique across Editions. A second Copy of the same Edition is allowed. The UI warns "You already own this edition" and lets the user continue.
 - A Copy always belongs to exactly one Library; an Edition belongs to none.
+- A trashed copy (`DeletedAt` set) is invisible to every query except the Trash, and counts as not owned: it does not trigger the "You already own this edition" warning.
 - Every user has exactly one role (`Admin`, `Member` or `Viewer`) and, in v1, exactly one library membership. There is always at least one active `Admin`.
 
 ### 5.4 Shared editing and shared "personal" fields (v1 caveats)
@@ -163,9 +169,9 @@ Everyone in the library works on the same copies. Admins and Members can edit ed
 - Money is `numeric(12,2)` plus a 3-character currency code.
 - Enums are stored as strings.
 - Tables owned by a library carry `library_id` and are indexed on it: `copies`, `tags`, and the copy-to-tag join.
-- Required indexes: unique on `editions.isbn13` (partial, where not null); `copies(library_id, edition_id)`; `copies(library_id, reading_status)`.
+- Required indexes: unique on `editions.isbn13` (partial, where not null); `copies(library_id, edition_id)`; `copies(library_id, reading_status)`; `copies(library_id)` where `deleted_at is null`; `activity_log(library_id, occurred_at desc)` and `activity_log(entity_id)`.
 - Search: a generated `tsvector` column on `editions` (title, subtitle, author names, publisher) with a GIN index, plus `pg_trgm` GIN indexes on title and author name for fuzzy and prefix matching. The extension is enabled in a migration.
-- Multi-library readiness: every query against library-owned data goes through a repository or query service that requires a `LibraryId`. EF Core global query filters on `Copy` and `Tag` apply the current library, resolved per request from the signed-in user's `LibraryMembership`. Row-level security is deferred but must not be made impossible.
+- Multi-library readiness: every query against library-owned data goes through a repository or query service that requires a `LibraryId`. EF Core global query filters on `Copy` and `Tag` apply the current library, resolved per request from the signed-in user's `LibraryMembership`. The `Copy` filter also excludes trashed copies; only the Trash queries ignore that part of the filter (section 12.8), and they still scope by library. Row-level security is deferred but must not be made impossible.
 
 ## 7. Authentication and Authorization
 
@@ -180,11 +186,11 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
   | Role | Can do |
   |---|---|
   | `Viewer` | Read only: browse, search, filter and sort, open copy and edition details, and see the Summary page. Cannot change anything (no adding, editing or deleting of copies, editions or tags, no ISBN lookup, no bulk add, no cover upload or refresh) and **cannot export**. No admin pages. |
-  | `Member` | Everything a Viewer can do, plus add, edit and delete copies, editions and tags, look up ISBNs, bulk add, upload or refresh covers, and export. No admin pages. |
-  | `Admin` | Everything a Member can do, plus the admin pages (users and invitations). |
+  | `Member` | Everything a Viewer can do, plus add, edit and delete copies, editions and tags, look up ISBNs, bulk add, upload or refresh covers, export, see the Needs attention page, and view and restore deleted copies in the Trash. No admin pages. |
+  | `Admin` | Everything a Member can do, plus the admin pages (users, invitations and the activity log). |
 
   ISBN lookup counts as a change: it saves the edition to the shared catalog and calls outside services, so Viewers cannot use it.
-- **Enforcement is in the API.** Two authorization policies: `CanEdit` (Member or Admin) and `CanAdmin` (Admin). Every endpoint that changes data, `POST /api/lookup/isbn` and `GET /api/export` require `CanEdit`; every `/api/admin` endpoint requires `CanAdmin`; other read endpoints (including the Summary) need only a signed-in user. A Viewer's attempt to change anything, or to export, returns **403**. The SPA hides or disables edit controls for Viewers (section 12.4) as a courtesy, never as the protection.
+- **Enforcement is in the API.** Two authorization policies: `CanEdit` (Member or Admin) and `CanAdmin` (Admin). Every endpoint that changes data, `POST /api/lookup/isbn` and `GET /api/export` require `CanEdit`; every `/api/admin` endpoint requires `CanAdmin`; other read endpoints (including the Summary) need only a signed-in user, except `GET /api/attention` and the Trash endpoints, which also require `CanEdit`. A Viewer's attempt to change anything, or to export, returns **403**. The SPA hides or disables edit controls for Viewers (section 12.4) as a courtesy, never as the protection.
 - `GET /api/auth/me` returns the user's role so the SPA can adjust the UI.
 - A role change or a disabled account takes effect on the user's **next request**: validate the Identity security stamp (or read the role from the database) on each request, and never rely on a role stored only in the cookie.
 - **Registration is closed.** There is no public sign-up endpoint.
@@ -362,13 +368,22 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | About | `GET /api/about` (which optional data sources are configured, for the footer's attribution) |
 | Facets | `GET /api/facets` (authors, tags, locations, formats for filter controls) |
 | Summary | `GET /api/summary` (all Summary page sections for the current library in one response; section 12.6) |
+| Attention | `GET /api/attention` (count per check), `GET /api/attention/{check}` (paged items; `check` is a key from section 12.7); both take the library list's filters, and the second takes a sort (section 12.7) |
+| Trash | `GET /api/trash` (paged), `POST /api/trash/{copyId}/restore`, `DELETE /api/trash/{copyId}` (delete forever), `POST /api/trash/empty` |
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
-| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
 
-**Permissions.** Other `GET` endpoints, including the Summary and `/api/auth/me`, need any signed-in role. `POST`, `PUT` and `DELETE` on copies, editions and covers, `POST /api/lookup/isbn` and `GET /api/export` need Member or Admin (Viewers get 403). Everything under `/api/admin` needs Admin (Members and Viewers get 403). See section 7.
+**Permissions.**
+- `GET` endpoints need any signed-in role (including the Summary and `/api/auth/me`), except `GET /api/export`, `GET /api/attention` and every `/api/trash` endpoint, which need Member or Admin.
+- `POST`, `PUT` and `DELETE` on copies, editions and covers, and `POST /api/lookup/isbn`, also need Member or Admin.
+- Viewers get 403 on everything that needs Member or Admin.
+- `DELETE /api/copies/{id}` moves the copy to the Trash; it does not remove it (section 12.8).
+- Everything under `/api/admin`, including the activity log, needs Admin (Members and Viewers get 403).
+
+See section 7.
 
 ## 12. Frontend
 
@@ -391,7 +406,7 @@ client/
 ├── src/
 │   ├── app/                 # App shell, providers (QueryClient, Router), error boundary
 │   ├── routes/              # Route components, one per page
-│   ├── features/            # Feature folders: library, books, lookup, bulk-add, summary, admin, auth, export
+│   ├── features/            # Feature folders: library, books, lookup, bulk-add, summary, attention, trash, admin (users, invitations, activity), auth, export
 │   │   └── <feature>/       #   components/, hooks/ (query + mutation hooks), schemas.ts
 │   ├── components/
 │   │   ├── ui/              # shadcn/ui components (added with the shadcn CLI; owned by the repo)
@@ -410,7 +425,7 @@ client/
 ### 12.3 State and data rules
 
 - **Server data lives in TanStack Query**, not in component state, Context or a store. There are no `useEffect` calls that fetch data.
-- Query keys follow one convention: `['copies', 'list', filters]`, `['copies', 'detail', id]`, `['facets']`, `['summary']`, `['auth', 'me']`, and so on. Mutations invalidate the affected keys instead of updating the UI by hand.
+- Query keys follow one convention: `['copies', 'list', filters]`, `['copies', 'detail', id]`, `['facets']`, `['summary']`, `['attention', filters]`, `['trash']`, `['activity', filters]`, `['auth', 'me']`, and so on. Mutations invalidate the affected keys instead of updating the UI by hand.
 - **View state lives in the URL** (section 9). Ephemeral UI state (dialog open, hover) lives in `useState`.
 - Forms use React Hook Form with a Zod schema. Server validation errors (problem details) are mapped back onto the matching fields.
 - Auth state is the `['auth', 'me']` query. A global handler for 401 responses clears it and routes to `/login`.
@@ -429,12 +444,15 @@ client/
 | `/books/:copyId` | Copy detail: all edition and copy fields, cover, flags |
 | `/books/:copyId/edit` | Edit: signed checkbox reveals the context note; tag editor; cover upload, cover note with "Refresh cover" |
 | `/summary` | Summary: oldest and newest editions, most popular authors, books by era, format mix, signed books (section 12.6) |
+| `/attention` | Needs attention: books with missing details or possible duplicates (section 12.7); Members and Admins |
+| `/trash` | Trash: restore or permanently delete deleted copies (section 12.8); Members and Admins |
 | `/export` | Choose JSON or CSV; optionally export the current filter results |
 | `/admin/users` | List users, change a user's role, disable and enable users |
 | `/admin/invitations` | Create (choosing Admin, Member or Viewer), copy and revoke invitations |
+| `/admin/activity` | Activity log: who changed what and when; Admins only (section 12.9) |
 | `*` | Not found |
 
-Unauthenticated users are redirected to `/login` and returned to their original page after sign-in. Admin routes are hidden from non-admins and also enforced by the API. For Viewers the SPA also hides every control that changes data (Add book, Bulk add, Edit, Delete, cover upload, Refresh cover, Find missing covers) and the Export link, and redirects `/books/new`, `/books/bulk`, `/books/:copyId/edit` and `/export` to the library with a toast; the API enforces the same rules with 403. The API serves `index.html` for unknown non-API paths so deep links and reloads work.
+Unauthenticated users are redirected to `/login` and returned to their original page after sign-in. Admin routes are hidden from non-admins and also enforced by the API. For Viewers the SPA also hides every control that changes data (Add book, Bulk add, Edit, Delete, cover upload, Refresh cover, Find missing covers) and the Export, Needs attention and Trash links, and redirects `/books/new`, `/books/bulk`, `/books/:copyId/edit`, `/export`, `/attention` and `/trash` to the library with a toast; the API enforces the same rules with 403. The API serves `index.html` for unknown non-API paths so deep links and reloads work.
 
 Destructive actions (delete copy, revoke invitation, disable user) require a confirmation dialog. Success and error feedback appears as toasts. Forms show field-level validation messages.
 
@@ -482,6 +500,71 @@ A read-only page at `/summary`, linked from the main navigation, that shows the 
 - Each card handles loading (skeleton), empty and error states on its own; one failed section does not blank the page. Every card is a complete tab stop for keyboard users, and bar, segment and row links are real links.
 - The page layout is a responsive grid: one column on a phone, two on a tablet and wider.
 
+### 12.7 Needs attention page
+
+A page at `/attention`, for Members and Admins (Viewers get 403 and no link), that lists books with gaps or possible problems to fix. It only reports; nothing is changed automatically.
+
+**Checks.** Each has a key used by the API.
+
+| Key | Shows |
+|---|---|
+| `no-cover` | Copies whose edition has `CoverStatus = NotFound` and which have no user photo |
+| `no-year` | Copies whose edition has no `PublicationYear` |
+| `no-format` | Copies whose edition has no `Format` (Hardcover, Paperback and so on). The owner holds the book, so they can set it from the edit page. |
+| `signed-no-notes` | Signed copies with an empty `SignedNotes` |
+| `possible-duplicates` | Editions in this library that share a normalized title (case, punctuation and leading "The" ignored) and first author but have different ISBNs, shown as groups. Different formats of one book (hardcover and paperback) are often legitimate, so this is a prompt to look, not an error. |
+
+**Behavior**
+- One card per check: title, a one-line explanation, and the count. A check with nothing to fix shows "Nothing to fix". Opening a card shows the first 10 rows (cover, title, first author, the problem) and "Show all" pages through the rest. Each row links to the copy's edit page; `no-cover` rows also offer "Refresh cover" (section 10.4), and a duplicate group links to each edition's copies.
+- Every check is limited to the current library and ignores trashed copies.
+- **Filtering.** The page has a filter bar that applies to every card at once:
+  - *Checks:* toggles to show only some of the checks (all are shown by default).
+  - *Search* (title, author, ISBN), *author*, *tag*, *location* and *signed*, with the same meaning as the library list's filters (section 9). The library list's filter controls are reused, not rebuilt.
+  - Counts on the cards always reflect the active filters. A card with no matches shows "No matches", which is different from "Nothing to fix".
+  - "Clear filters" resets everything.
+- **Sorting.** One sort applies to the rows in every card: title, author (sort name), publication year, or date added, ascending or descending. The default is date added, newest first, so books you just scanned come first. A duplicate group is placed by its first member in the chosen order.
+- **The URL is the source of truth** (as in section 9): the toggled checks, filters, sort and each open card's page live in the query string, so a reload, a bookmark or the back button reproduces the view.
+- `GET /api/attention` returns the count for every check in one request. `GET /api/attention/{check}` returns one check's rows, paged, and is called only when its card is opened. Both accept the filter parameters (same names and meaning as `GET /api/copies`), and the second also accepts the sort parameters (`title`, `author`, `publicationYear`, `dateAdded`, with a direction). All counts, filtering and sorting are done in Postgres.
+- Query keys start with `['attention']` and include the filters and sort, so invalidating that prefix after any copy or edition change refreshes every cached view, and fixing an item (for example uploading a cover photo or filling in the publication year or format) removes it from its list without a reload.
+- There is no "dismiss" action in v1, so a legitimate duplicate pair stays listed (section 20).
+
+### 12.8 Trash and undo
+
+- **Deleting is a soft delete.** `DELETE /api/copies/{id}` sets `DeletedAt` and `DeletedByUserId` and removes nothing. The copy keeps its tags, notes, flags and user photo. Editions are never deleted by users.
+- **A trashed copy disappears everywhere else:** the library list, search, facets, the Summary, Needs attention, the export, the "You already own this edition" check, bulk-add duplicate detection and the cover worker. It does this through the library query filter (section 6), so no query can forget to exclude it.
+- **Undo.** The "deleted" toast has an Undo button for 10 seconds that restores the copy.
+- **Trash page** (`/trash`; Members and Admins). Lists trashed copies newest first, paged: title, first author, who deleted it, when, and the days left before automatic removal. Actions: **Restore**, **Delete forever** (confirmation dialog) and **Empty trash** (confirmation dialog). Viewers get 403 and no link.
+- **Restore** clears `DeletedAt`; the copy returns exactly as it was. Restoring a copy that has already been restored or purged returns 404 and the page refreshes with a toast.
+- **Delete forever** (by hand or automatically) removes the copy, its tag links and its user photo file through `ICoverStorage`. The edition and its shared cover stay.
+- **Automatic purge.** A background service runs daily and permanently deletes copies trashed more than `TRASH_RETENTION_DAYS` ago (default 30; section 14).
+- Both restoring and purging are recorded in the activity log (section 12.9).
+
+### 12.9 Activity log
+
+A record of changes so an Admin can see who did what and when. Visible to **Admins only**: the page `/admin/activity` and `GET /api/admin/activity`. Members and Viewers get 403 and no link.
+
+**Recorded**
+| Area | Events |
+|---|---|
+| Copies | added, edited (the changed field names, with old and new values for short fields), moved to Trash, restored, deleted forever (by hand) |
+| Bulk add | one entry per saved batch with the number of copies created, not one entry per copy |
+| Editions | created manually, edited, cover refreshed, photo uploaded or removed |
+| Automatic purge | one summary entry per run ("Purged 3 copies from the Trash") |
+| Export | who exported, the format and the number of rows |
+| Users and invitations | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap |
+
+**System actions.** Automatic actions have no signed-in user: the automatic Trash purge, the activity-log retention job and the first-admin bootstrap. They are recorded with no user (`UserId` and `UserEmail` null) and shown as **System** on the page and in the user filter. Cover lookups done automatically by the cover worker are not recorded.
+
+Not recorded: sign-ins, page views and other reads.
+
+**Rules**
+- An entry is `ActivityEntry` (section 5.2). `Summary` is one readable line, for example "Edited copy 'Dune': Location, Tags". `Details` holds the changed field names and, for short fields only, the old and new values.
+- **Never stored:** passwords, invitation tokens or hashes, anti-forgery tokens, and the text of long fields (notes, descriptions): for those, only the fact that they changed.
+- The application layer writes the entry in the same database transaction as the change, so a change can never be saved without its entry and vice versa. The SPA never writes entries.
+- The log is append-only: no endpoint edits or deletes entries. Only a daily background job removes entries older than `ACTIVITY_RETENTION_DAYS` (default 365; section 14).
+
+**Page.** Newest first, paged. Filters: user (including System), action type, entity type and date range (kept in the URL). Each row shows the time, the user and the summary, and links to the book if it still exists (or to the Trash if it is trashed). The copy detail page shows a "History" link to Admins that opens the log filtered to that copy (`/admin/activity?entityId={copyId}`). The log is not shown on the Summary page.
+
 ## 13. Export
 
 - **JSON:** one document with `exportedAt`, `schemaVersion`, and an array of copies each embedding its edition, authors and tags.
@@ -503,6 +586,8 @@ Loaded locally with DotNetEnv and passed through `env_file` in Docker Compose. `
 | `OPENLIBRARY_USER_AGENT` | Yes | Descriptive user agent with contact info |
 | `GOOGLE_BOOKS_API_KEY` | No | Enables the fallback metadata provider and the Google Books cover step |
 | `LIBRARYTHING_DEV_KEY` | No | Enables the optional LibraryThing cover step (free developer key) |
+| `TRASH_RETENTION_DAYS` | No | Days a deleted copy stays in the Trash before it is removed for good (default `30`) |
+| `ACTIVITY_RETENTION_DAYS` | No | Days activity log entries are kept (default `365`) |
 | `COVERS_PATH` | No | Cover storage directory (default `/data/covers`) |
 
 Secrets are never logged and never committed. The app fails fast at startup with a clear message when a required variable is missing.
@@ -538,12 +623,16 @@ Secrets are never logged and never committed. The app fails fast at startup with
 - *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs. That includes cover downloads: tests cover a redirect to a disallowed host, an oversized body, a non-image response, and a private-address URL.
 - *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies. This includes `/api/summary`.
 - *Summary tests:* with seeded data, verify each aggregate: oldest and newest ordering and tie-breaking, editions with no year excluded, two copies of one edition listed once, author ranking counting only Role = Author, the pre-1900 bucket, empty decades between the first and last as zero, format counts, and signed count and recent list.
-- *Authorization tests:* for each role (Viewer, Member, Admin), every endpoint returns the expected status. Viewers get 403 on every change, on ISBN lookup and on the export, and succeed on other reads. Members get 403 on `/api/admin/*`. A role change or a disabled account takes effect on the user's next request. The last remaining admin cannot be demoted or disabled.
+- *Authorization tests:* for each role (Viewer, Member, Admin), every endpoint returns the expected status. Viewers get 403 on every change, on ISBN lookup and on the export, and succeed on other reads. Members get 403 on `/api/admin/*`, including the activity log. Viewers get 403 on `/api/attention` and every `/api/trash` endpoint. A role change or a disabled account takes effect on the user's next request. The last remaining admin cannot be demoted or disabled.
+
+- *Trash tests:* deleting sets `DeletedAt` and removes nothing; a trashed copy is absent from the list, search, facets, Summary, export, Needs attention, the "already owned" check and the cover worker; restore returns it intact (tags, notes, flags, user photo); restoring a purged copy returns 404; the purge job removes only copies older than the retention period, and also removes their user photo files.
+- *Needs attention tests:* with seeded data, each check returns exactly the expected copies, ignores trashed copies and other libraries, `possible-duplicates` groups by normalized title and first author, counts match the rows, and the filters narrow both the counts and the rows and the sort orders the rows as requested (duplicate groups by their first member).
+- *Activity log tests:* each recorded event writes one entry in the same transaction (a failed change leaves no entry); a bulk add writes one entry; automatic actions (the purge, the retention job, the bootstrap) are recorded as System with no user; entries never contain passwords, tokens or long text; the retention job removes only old entries; there is no way to edit or delete an entry through the API.
 
 
 **Frontend**
-- *Component and hook tests* (Vitest, React Testing Library, MSW): edit controls hidden for Viewers and shown for Members, admin pages hidden from Members, library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, the Summary page's loading, empty and per-card error states, 401 handling.
-- *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, the Summary page on seeded data (clicking an era bar opens the library filtered to that decade), and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
+- *Component and hook tests* (Vitest, React Testing Library, MSW): edit controls hidden for Viewers and shown for Members, admin pages (including the activity log) hidden from Members, Needs attention and Trash hidden from Viewers, the delete toast with Undo, Trash restore and delete-forever confirmations, Needs attention empty, populated and "No matches" cards, and its filters and sort driving the URL, library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, the Summary page's loading, empty and per-card error states, 401 handling.
+- *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, the Summary page on seeded data (clicking an era bar opens the library filtered to that decade), delete then Undo, delete then restore from the Trash, fixing a Needs attention item, and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
 
 ## 18. Acceptance Criteria (v1)
 
@@ -585,6 +674,12 @@ Secrets are never logged and never committed. The app fails fast at startup with
 36. A Member can add, edit and delete books and look up ISBNs, but sees no admin pages and gets 403 on admin endpoints.
 37. An admin can choose Admin, Member or Viewer when inviting and can change a user's role later. The change applies on that user's next request, without signing in again.
 38. The last remaining admin cannot be demoted, disabled or deleted.
+39. Deleting a copy removes it from the library list, search, the Summary, the export and the "already owned" check, and shows a toast with Undo. Clicking Undo within 10 seconds restores it with all its fields, tags, notes and photo.
+40. The Trash page lists deleted copies with who deleted them, when, and the days left. Members and Admins can restore a copy or delete it forever; Viewers cannot see the page and get 403 from its endpoints. A copy trashed longer than `TRASH_RETENTION_DAYS` is removed automatically along with its photo file.
+41. The Needs attention page shows a count for each check (no cover, no year, no format, signed without notes, possible duplicates) and lists the matching books. Adding a publication year to a listed book removes it from that list without a page reload. Viewers get 403.
+42. The activity log is visible to Admins only. It records who and when for copy changes, bulk adds (one entry per batch), edition changes, exports, trash restores and purges, and user and invitation actions, and each entry is written in the same transaction as its change. Automatic actions (purge, retention, bootstrap) appear as System.
+43. Activity entries never contain passwords, invitation tokens or the text of long fields, no endpoint can edit or delete an entry, and entries older than `ACTIVITY_RETENTION_DAYS` are removed automatically.
+44. On the Needs attention page, the check toggles and the search, author, tag, location and signed filters narrow every card and its count together, and sorting by title, author, publication year or date added reorders the rows. The filters and sort are kept in the URL, so a reload shows the same view. A card with no matches reads "No matches", not "Nothing to fix".
 
 ## 19. Learning Notes for the Developer (new to React)
 
@@ -629,6 +724,8 @@ You already know several languages, so the goal is the React mental model, not t
 - A quick "Do I already own this?" scan mode for use in a bookstore, which would need phone access outside the home network.
 - Once the library is loaded, measure how many of your books each cover source finds, and decide whether a paid source (for example ISBNdb) is worth adding later (section 10.2).
 - Summary page era: it uses the edition's publication year (the printing). Showing the era of the *work* would need the original publication year from Open Library's work record, stored on the edition (section 12.6).
-- More Summary cards if wanted: books added over time, and a data-completeness list (no location, tags or cover).
+- More Summary cards if wanted: books added over time, and a data-completeness list. Missing location and missing tags were left out of Needs attention on purpose; add them as checks (`no-location`, `no-tags`) if you later want them.
 - Roles apply to the one library a user belongs to. When multiple libraries arrive, move the role onto `LibraryMembership` so one person can be an Admin in one library and a Viewer in another (section 5.1).
+- Needs attention has no "dismiss" action, so a legitimate possible-duplicate pair (for example a hardcover and a paperback of one book) stays listed. Add "ignore this pair" if it becomes annoying.
+- Whether Members should be able to delete forever from the Trash, or only Admins. v1 lets both, since both can already delete.
 - Reading status, rating and notes are one value per copy, shared by everyone in the library. Per-person values need a table keyed by user and copy (section 5.4).

@@ -128,7 +128,9 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
             .GroupBy(x => x.NormalizedName)
             .Select(g => new { Name = g.Min(x => x.Name)!, SortName = g.Min(x => x.SortName)!, Count = g.Select(x => x.CopyId).Distinct().Count() })
             .ToListAsync(cancellationToken);
+        // Tag links of copies in the Trash do not count (the link has no filter of its own for that).
         var tags = await db.CopyTags
+            .Where(ct => db.Copies.Any(c => c.Id == ct.CopyId))
             .Join(db.Tags, ct => ct.TagId, t => t.Id, (ct, t) => t)
             .GroupBy(t => new { t.Id, t.Name })
             .Select(g => new FacetValue(g.Key.Name, g.Count()))

@@ -37,6 +37,11 @@ public sealed class VersoSettingsValidator : IValidateOptions<VersoSettings>
             failures.Add($"{VersoSettings.OpenLibraryCoversBaseUrlKey} must be an absolute http(s) URL when set.");
         }
 
+        if (options.TrashRetentionDays < 1)
+        {
+            failures.Add($"{VersoSettings.TrashRetentionDaysKey} must be a whole number of days, 1 or more.");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures.Select(f => $"Configuration error: {f}"));

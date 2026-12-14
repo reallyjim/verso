@@ -5,6 +5,7 @@ using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
 using Verso.Application.Summary;
+using Verso.Application.Trash;
 using Verso.Infrastructure.Identity;
 using Verso.Infrastructure.Persistence.Repositories;
 
@@ -28,6 +29,7 @@ public static class PersistenceRegistration
             .AddScoped<ICopyRepository, CopyRepository>()
             .AddScoped<ITagRepository, TagRepository>()
             .AddScoped<ISummaryRepository, SummaryRepository>()
+            .AddScoped<ITrashRepository, TrashRepository>()
             .AddScoped<IUserAccounts, UserAccounts>();
 
     /// <summary>The one place the database provider is configured, shared by the app, tests and design-time tools.</summary>

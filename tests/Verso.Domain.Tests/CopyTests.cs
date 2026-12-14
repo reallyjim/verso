@@ -92,4 +92,35 @@ public class CopyTests
         var ex = Assert.Throws<DomainRuleException>(() => copy.SetTags([foreign], TestData.Now));
         Assert.Equal("tags", ex.Field);
     }
+
+    [Fact]
+    public void Moving_a_copy_to_the_trash_records_when_and_by_whom_and_keeps_everything_else()
+    {
+        var copy = Create(new CopyDetails { IsSigned = true, SignedNotes = "To Jim", PersonalNotes = "Lent once" });
+        var user = Guid.CreateVersion7();
+        var later = TestData.Now.AddDays(3);
+
+        copy.MoveToTrash(user, later);
+
+        Assert.True(copy.IsInTrash);
+        Assert.Equal(later, copy.DeletedAt);
+        Assert.Equal(user, copy.DeletedByUserId);
+        Assert.Equal("To Jim", copy.SignedNotes);
+        Assert.Equal("Lent once", copy.PersonalNotes);
+    }
+
+    [Fact]
+    public void Restoring_clears_the_trash_marks_and_a_copy_can_only_be_trashed_or_restored_once_at_a_time()
+    {
+        var copy = Create();
+        Assert.Throws<DomainRuleException>(() => copy.Restore(TestData.Now));
+
+        copy.MoveToTrash(Guid.CreateVersion7(), TestData.Now);
+        Assert.Throws<DomainRuleException>(() => copy.MoveToTrash(Guid.CreateVersion7(), TestData.Now));
+
+        copy.Restore(TestData.Now.AddDays(1));
+        Assert.False(copy.IsInTrash);
+        Assert.Null(copy.DeletedAt);
+        Assert.Null(copy.DeletedByUserId);
+    }
 }

@@ -32,6 +32,10 @@ public class RoleAuthorizationTests(PostgresDatabase database) : ApiTestBase(dat
         { "POST", "/api/covers/find-missing" },
         { "POST", "/api/lookup/isbn" },
         { "GET", "/api/export" },
+        { "GET", "/api/trash" },
+        { "POST", $"/api/trash/{Id}/restore" },
+        { "DELETE", $"/api/trash/{Id}" },
+        { "POST", "/api/trash/empty" },
     };
 
     public static TheoryData<string> ReadRequests => new()

@@ -33,6 +33,15 @@ a required one is absent. `.env` is git-ignored.
 | `OPENLIBRARY_BASE_URL` | No | Replaces `https://openlibrary.org/`; only for pointing end-to-end tests at a stub server |
 | `OPENLIBRARY_COVERS_BASE_URL` | No | Replaces `https://covers.openlibrary.org/`; likewise only for end-to-end tests |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
+| `TRASH_RETENTION_DAYS` | No (default `30`) | Days a deleted book stays in the Trash before it is removed for good |
+
+## Trash and undo
+Deleting a book only moves it to the **Trash**: it keeps its tags, notes, flags and photo, and disappears from
+the library, search, the Summary and the export. The "Book deleted" message has an **Undo** button for 10
+seconds. **Trash** in the sidebar (Members and Admins) lists deleted books with who deleted them, when, and the
+days left; from there a book can be **restored** exactly as it was, **deleted forever** or the whole Trash
+**emptied** (both ask first). A daily background job removes books that have been in the Trash longer than
+`TRASH_RETENTION_DAYS`, together with their photo file. The edition and its shared cover are never removed.
 
 ## Covers
 A cover is looked up in the background, so adding a book never waits for it: the book appears at once with a
@@ -381,7 +390,7 @@ npm run e2e                               # or: E2E_BASE_URL=http://localhost:51
 ```
 
 The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

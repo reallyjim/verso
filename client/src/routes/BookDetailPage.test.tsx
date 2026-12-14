@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -47,6 +47,51 @@ describe('BookDetailPage', () => {
     expect(router.state.location.pathname).toBe('/')
     expect(deleted).toBe(true)
     expect(screen.getByText('Book deleted')).toBeInTheDocument()
+  })
+
+  it('offers Undo on the "deleted" toast, which restores the book', async () => {
+    const restored: string[] = []
+    server.use(
+      signedInAs(member),
+      copyDetail(hobbit),
+      http.delete(`*/api/copies/${hobbit.id}`, () => new HttpResponse(null, { status: 204 })),
+      http.post(`*/api/trash/${hobbit.id}/restore`, () => {
+        restored.push(hobbit.id)
+        return HttpResponse.json(hobbit)
+      }),
+    )
+    renderRoute(`/books/${hobbit.id}`)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Book deleted')).toBeInTheDocument()
+    // fireEvent, not userEvent: Radix's toast swipe handling needs pointer APIs that jsdom lacks.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(await screen.findByText('Book restored')).toBeInTheDocument()
+    expect(restored).toEqual([hobbit.id])
+  })
+
+  it('says so when Undo comes too late', async () => {
+    server.use(
+      signedInAs(member),
+      copyDetail(hobbit),
+      http.delete(`*/api/copies/${hobbit.id}`, () => new HttpResponse(null, { status: 204 })),
+      http.post(`*/api/trash/${hobbit.id}/restore`, () =>
+        problem(404, { title: 'This book is not in the Trash.' }),
+      ),
+    )
+    renderRoute(`/books/${hobbit.id}`)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await screen.findByText('Book deleted')
+    // fireEvent, not userEvent: Radix's toast swipe handling needs pointer APIs that jsdom lacks.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(await screen.findByText('Could not restore the book')).toBeInTheDocument()
   })
 
   it('says so when the book does not exist', async () => {

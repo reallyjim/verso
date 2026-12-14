@@ -59,6 +59,14 @@ public sealed class Copy
     /// <summary>The user's own photo; shown instead of the edition cover when set.</summary>
     public Guid? UserCoverImageId { get; private set; }
 
+    /// <summary>When the copy was moved to the Trash; null for a copy in the library (docs/SPEC.md 12.8).</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    /// <summary>Who moved it to the Trash. Null while it is in the library.</summary>
+    public Guid? DeletedByUserId { get; private set; }
+
+    public bool IsInTrash => DeletedAt is not null;
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -133,6 +141,32 @@ public sealed class Copy
             _tags.Add(new CopyTag(LibraryId, Id, tag.Id));
         }
 
+        UpdatedAt = now;
+    }
+
+    /// <summary>Soft delete: the copy keeps everything it has, and the library query filter hides it.</summary>
+    public void MoveToTrash(Guid userId, DateTimeOffset now)
+    {
+        if (IsInTrash)
+        {
+            throw new DomainRuleException("copy", "This copy is already in the Trash.");
+        }
+
+        DeletedAt = now;
+        DeletedByUserId = userId;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes the copy out of the Trash, exactly as it was.</summary>
+    public void Restore(DateTimeOffset now)
+    {
+        if (!IsInTrash)
+        {
+            throw new DomainRuleException("copy", "This copy is not in the Trash.");
+        }
+
+        DeletedAt = null;
+        DeletedByUserId = null;
         UpdatedAt = now;
     }
 

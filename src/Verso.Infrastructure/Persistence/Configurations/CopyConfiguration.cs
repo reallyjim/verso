@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Verso.Domain.Catalog;
 using Verso.Domain.Libraries;
+using Verso.Infrastructure.Identity;
 
 namespace Verso.Infrastructure.Persistence.Configurations;
 
@@ -40,6 +41,10 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         // Required indexes (docs/SPEC.md 6).
         builder.HasIndex(c => new { c.LibraryId, c.EditionId });
         builder.HasIndex(c => new { c.LibraryId, c.ReadingStatus });
+        builder.HasIndex(c => c.LibraryId).HasFilter("deleted_at IS NULL");
+
+        // Who trashed the copy. Users are never deleted in v1; if one ever is, the copy simply forgets who.
+        builder.HasOne<VersoUser>().WithMany().HasForeignKey(c => c.DeletedByUserId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

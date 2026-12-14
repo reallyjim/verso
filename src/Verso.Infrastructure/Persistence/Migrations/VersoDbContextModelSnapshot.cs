@@ -19,7 +19,7 @@ namespace Verso.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
@@ -515,6 +515,14 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date_acquired");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by_user_id");
+
                     b.Property<Guid>("EditionId")
                         .HasColumnType("uuid")
                         .HasColumnName("edition_id");
@@ -595,8 +603,15 @@ namespace Verso.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("LibraryId", "Id")
                         .HasName("ak_copies_library_id_id");
 
+                    b.HasIndex("DeletedByUserId")
+                        .HasDatabaseName("ix_copies_deleted_by_user_id");
+
                     b.HasIndex("EditionId")
                         .HasDatabaseName("ix_copies_edition_id");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_copies_library_id")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.HasIndex("LibraryId", "EditionId")
                         .HasDatabaseName("ix_copies_library_id_edition_id");
@@ -884,6 +899,12 @@ namespace Verso.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Verso.Domain.Libraries.Copy", b =>
                 {
+                    b.HasOne("Verso.Infrastructure.Identity.VersoUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_copies_users_deleted_by_user_id");
+
                     b.HasOne("Verso.Domain.Catalog.Edition", null)
                         .WithMany()
                         .HasForeignKey("EditionId")

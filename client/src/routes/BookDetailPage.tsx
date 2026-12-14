@@ -12,9 +12,13 @@ import { ZoomableCover } from '@/features/books/components/ZoomableCover'
 import { useCopy, type Copy } from '@/features/books/hooks/useCopies'
 import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
 import { conditionLabels, formatLabels, readingStatusLabels, roleLabels } from '@/features/books/labels'
+import { useRestoreCopy } from '@/features/trash/hooks/useTrash'
 import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { toast } from '@/lib/toast'
 import { useRequiredParam } from '@/lib/use-required-param'
+
+/** How long the "deleted" toast offers Undo (docs/SPEC.md 12.8). */
+const UNDO_MS = 10_000
 
 /** Copy detail (route "/books/:copyId"): every edition and copy field, with Edit and Delete. */
 export function BookDetailPage() {
@@ -46,6 +50,7 @@ export function BookNotFound() {
 
 function BookDetail({ copy }: { copy: Copy }) {
   const canEdit = useCanEdit()
+  const restoreCopy = useRestoreCopy()
   const navigate = useNavigate()
   const deleteCopy = useDeleteCopy(copy.id)
   const edition = copy.edition
@@ -53,7 +58,27 @@ function BookDetail({ copy }: { copy: Copy }) {
   const onDelete = () => {
     deleteCopy.mutate(undefined, {
       onSuccess: () => {
-        toast({ title: 'Book deleted', description: edition.title })
+        // Undo (docs/SPEC.md 12.8): the toast stays for 10 seconds with a button that restores the copy.
+        // `mutateAsync` is used because this page is left right away; the promise still settles after that.
+        toast({
+          title: 'Book deleted',
+          description: edition.title,
+          duration: UNDO_MS,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              restoreCopy.mutateAsync(copy.id).then(
+                () => toast({ title: 'Book restored', description: edition.title }),
+                (error: unknown) =>
+                  toast({
+                    variant: 'destructive',
+                    title: 'Could not restore the book',
+                    description: error instanceof Error ? error.message : undefined,
+                  }),
+              )
+            },
+          },
+        })
         void navigate('/', { replace: true })
       },
       onError: (error) => {

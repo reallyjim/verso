@@ -1,5 +1,6 @@
 import {
   Toast,
+  ToastAction,
   ToastClose,
   ToastDescription,
   ToastProvider,
@@ -21,6 +22,7 @@ export function Toaster() {
           key={t.id}
           variant={t.variant}
           defaultOpen
+          duration={t.duration}
           onOpenChange={(open) => {
             if (!open) dismissToast(t.id)
           }}
@@ -29,6 +31,12 @@ export function Toaster() {
             <ToastTitle>{t.title}</ToastTitle>
             {t.description && <ToastDescription>{t.description}</ToastDescription>}
           </div>
+          {t.action && (
+            // Radix needs altText: how to describe the action to someone who cannot reach the button in time.
+            <ToastAction altText={`${t.action.label}: ${t.title}`} onClick={t.action.onClick}>
+              {t.action.label}
+            </ToastAction>
+          )}
           <ToastClose />
         </Toast>
       ))}

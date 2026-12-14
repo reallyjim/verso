@@ -24,7 +24,7 @@ describe('a Viewer', () => {
 
     await screen.findByRole('heading', { name: 'Library' })
     expect(screen.getByRole('link', { name: 'Summary' })).toBeInTheDocument()
-    for (const name of ['Add book', 'Bulk add', 'Export']) {
+    for (const name of ['Add book', 'Bulk add', 'Trash', 'Export']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
   })
@@ -54,7 +54,7 @@ describe('a Viewer', () => {
     expect(await screen.findByRole('heading', { name: 'Summary' })).toBeInTheDocument()
   })
 
-  it.each(['/books/new', '/books/bulk', `/books/${hobbit.id}/edit`, '/export'])(
+  it.each(['/books/new', '/books/bulk', `/books/${hobbit.id}/edit`, '/trash', '/export'])(
     'is sent from %s to the library with a message',
     async (path) => {
       server.use(signedInAs(viewer), copyList([]))
@@ -82,6 +82,7 @@ describe('a Member', () => {
     // Both the sidebar and the page header offer them.
     expect(await screen.findAllByRole('link', { name: 'Add book' })).not.toHaveLength(0)
     expect(screen.getAllByRole('link', { name: 'Export' })).not.toHaveLength(0)
+    expect(screen.getByRole('link', { name: 'Trash' })).toHaveAttribute('href', '/trash')
   })
 
   it('can open the add page', async () => {

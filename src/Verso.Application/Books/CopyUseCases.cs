@@ -1,3 +1,4 @@
+using Verso.Application.Accounts;
 using Verso.Application.Common;
 using Verso.Application.Covers;
 using Verso.Application.Libraries;
@@ -103,18 +104,17 @@ public sealed class UpdateCopy(
     }
 }
 
-/// <summary>Deletes a copy and the user's own photo of it. Its edition (and the edition's cover) stays in the shared catalog.</summary>
-public sealed class DeleteCopy(ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork)
+/// <summary>
+/// Moves a copy to the Trash (docs/SPEC.md 12.8). Nothing is removed: the copy keeps its tags, notes, flags
+/// and photo, and can be restored until the Trash is emptied or the retention period ends.
+/// </summary>
+public sealed class DeleteCopy(ICopyRepository copies, ICurrentUser currentUser, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task HandleAsync(Guid id, CancellationToken cancellationToken)
     {
         var copy = await copies.FindByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Book not found.");
-        copies.Remove(copy);
+        copy.MoveToTrash(currentUser.UserId, time.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        if (copy.UserCoverImageId is { } photo)
-        {
-            await covers.DeleteAsync(photo, CancellationToken.None);
-        }
     }
 }
 

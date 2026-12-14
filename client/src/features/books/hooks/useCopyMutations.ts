@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { copyKeys, facetKeys, summaryKeys, tagKeys } from '@/features/books/hooks/book-keys'
+import { trashKeys } from '@/features/trash/hooks/trash-keys'
 import { lookupKeys } from '@/features/lookup/hooks/lookup-keys'
 
 type CreateCopyCommand = components['schemas']['CreateCopyCommand']
@@ -15,7 +16,7 @@ type EditionInput = components['schemas']['EditionInput']
  * the next time it is shown. Tags and the filter choices (facets) are included because saving a copy can create new ones, and ISBN
  * lookups because they show how many copies you own and the edition's details.
  */
-function useInvalidateBooks() {
+export function useInvalidateBooks() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
@@ -24,6 +25,7 @@ function useInvalidateBooks() {
       queryClient.invalidateQueries({ queryKey: facetKeys.all }),
       queryClient.invalidateQueries({ queryKey: summaryKeys.all }),
       queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
+      queryClient.invalidateQueries({ queryKey: trashKeys.all }),
     ])
 }
 
@@ -81,6 +83,8 @@ export function useDeleteCopy(id: string) {
         queryClient.invalidateQueries({ queryKey: facetKeys.all }),
         queryClient.invalidateQueries({ queryKey: summaryKeys.all }),
         queryClient.invalidateQueries({ queryKey: lookupKeys.all }),
+        // The copy is now in the Trash.
+        queryClient.invalidateQueries({ queryKey: trashKeys.all }),
       ])
     },
   })
