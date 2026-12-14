@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Verso.Application.Accounts;
 using Verso.Application.Common;
+using Verso.Domain.Accounts;
 
 namespace Verso.Api.Endpoints;
 
-/// <summary>/api/admin/users: admins list users and disable or enable them (docs/SPEC.md 7 and 11.2).</summary>
+public sealed record ChangeUserRoleRequest(UserRole Role);
+
+/// <summary>/api/admin/users: admins list users, change roles, and disable or enable them (docs/SPEC.md 7 and 11.2).</summary>
 public static class AdminUserEndpoints
 {
     public static void Map(RouteGroupBuilder group)
@@ -14,6 +17,8 @@ public static class AdminUserEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         group.MapGet("/", List).WithName("ListUsers");
         group.MapPost("/{id:guid}/disable", Disable).WithName("DisableUser")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapPut("/{id:guid}/role", ChangeRole).WithName("ChangeUserRole")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         group.MapPost("/{id:guid}/enable", Enable).WithName("EnableUser")
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -25,6 +30,10 @@ public static class AdminUserEndpoints
 
     private static async Task<Ok<UserSummary>> Disable(Guid id, DisableUser disableUser, CancellationToken cancellationToken) =>
         TypedResults.Ok(await disableUser.HandleAsync(id, cancellationToken));
+
+    private static async Task<Ok<UserSummary>> ChangeRole(
+        Guid id, ChangeUserRoleRequest request, ChangeUserRole changeUserRole, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await changeUserRole.HandleAsync(id, request.Role, cancellationToken));
 
     private static async Task<Ok<UserSummary>> Enable(Guid id, EnableUser enableUser, CancellationToken cancellationToken) =>
         TypedResults.Ok(await enableUser.HandleAsync(id, cancellationToken));

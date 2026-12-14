@@ -38,7 +38,7 @@ test('look up an ISBN, add the book, and be warned when adding it again', async 
   await page.goto('/')
   await page.getByRole('button', { name: 'More library actions' }).click()
   await page.getByRole('menuitem', { name: 'Find missing covers' }).click()
-  await expect(page.getByText('No missing covers to look for')).toBeVisible()
+  await expect(page.getByText('No missing covers to look for', { exact: true })).toBeVisible()
 
   // The second lookup comes from the catalog and warns about the copy we now own.
   await page.goto('/books/new?isbn=054792822X')

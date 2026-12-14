@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
+import type { components } from '@/api/generated/schema'
 import { userKeys } from '@/features/admin/hooks/admin-keys'
 
 export const ADMIN_PAGE_SIZE = 50
@@ -29,6 +30,18 @@ export function useEnableUser() {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.POST('/api/admin/users/{id}/enable', { params: { path: { id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: userKeys.all }),
+  })
+}
+
+type UserRole = components['schemas']['UserRole']
+
+/** Gives a user another role (PUT /api/admin/users/{id}/role). It applies on their next request. */
+export function useChangeUserRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: UserRole }) =>
+      unwrap(api.PUT('/api/admin/users/{id}/role', { params: { path: { id } }, body: { role } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: userKeys.all }),
   })
 }

@@ -71,6 +71,9 @@ internal sealed class FakeUserAccounts : IUserAccounts
 
     public Task SetDisabledAsync(Guid id, DateTimeOffset? disabledAt, CancellationToken cancellationToken) =>
         throw new NotSupportedException("Not needed by these tests.");
+
+    public Task SetRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Not needed by these tests.");
 }
 
 internal sealed class FakeLibraries : ILibraryRepository

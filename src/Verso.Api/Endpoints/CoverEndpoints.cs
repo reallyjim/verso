@@ -1,3 +1,4 @@
+using Verso.Api.Auth;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Verso.Application.Books;
@@ -17,7 +18,7 @@ public static class CoverEndpoints
         group.MapGet("/{id:guid}", GetCover).WithName("GetCover")
             .Produces(StatusCodes.Status200OK, typeof(Stream), "image/jpeg")
             .ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPost("/find-missing", FindMissingCovers).WithName("FindMissingCovers");
+        group.MapPost("/find-missing", FindMissingCovers).WithName("FindMissingCovers").RequireAuthorization(Policies.CanEdit);
     }
 
     public static void MapCopyCovers(RouteGroupBuilder group)
@@ -25,13 +26,13 @@ public static class CoverEndpoints
         group.WithTags("Covers")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPost("/{id:guid}/cover", SetCopyCover).WithName("SetCopyCover")
+        group.MapPost("/{id:guid}/cover", SetCopyCover).WithName("SetCopyCover").RequireAuthorization(Policies.CanEdit)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             // Form binding would add ASP.NET Core's built-in anti-forgery check, which expects its middleware.
             // Verso's AntiforgeryFilter on the /api group already checks the X-XSRF-TOKEN header (tested).
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxUploadRequestBytes));
-        group.MapDelete("/{id:guid}/cover", RemoveCopyCover).WithName("RemoveCopyCover");
+        group.MapDelete("/{id:guid}/cover", RemoveCopyCover).WithName("RemoveCopyCover").RequireAuthorization(Policies.CanEdit);
     }
 
     /// <summary>

@@ -36,6 +36,14 @@ function usersApi(users: UserSummary[]) {
     http.post('*/api/admin/users/:id/disable', ({ params }) =>
       set(String(params.id), '2026-12-07T09:00:00Z'),
     ),
+    http.put('*/api/admin/users/:id/role', async ({ params, request }) => {
+      const user = state.get(String(params.id))
+      if (!user) return problem(404, { title: 'Not found.' })
+      const { role } = (await request.json()) as { role: UserSummary['role'] }
+      const updated = { ...user, role }
+      state.set(user.id, updated)
+      return HttpResponse.json(updated)
+    }),
     http.post('*/api/admin/users/:id/enable', ({ params }) => set(String(params.id), null)),
   ]
 }
@@ -52,6 +60,46 @@ describe('AdminUsersPage', () => {
     const readerRow = within(table).getByRole('row', { name: /reader@verso\.test/ })
     expect(readerRow).toHaveTextContent('Member')
     expect(readerRow).toHaveTextContent('Active')
+  })
+
+  it('changes a user’s role from the list, but not your own', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: 'Role for reader@verso.test' })
+    expect(screen.queryByRole('combobox', { name: 'Role for admin@verso.test' })).not.toBeInTheDocument()
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Viewer', 'Member', 'Admin'])
+
+    await user.selectOptions(select, 'Viewer')
+
+    expect(await screen.findByText('Role changed')).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Role for reader@verso.test' })).toHaveValue('Viewer')
+  })
+
+  it('shows why a role change was refused', async () => {
+    server.use(
+      signedInAs(admin),
+      // First, so it answers before the fake API's own role handler.
+      http.put('*/api/admin/users/:id/role', () =>
+        problem(409, { title: 'This is the last admin who can sign in, so it cannot be demoted.' }),
+      ),
+      ...usersApi([adminUser, reader]),
+    )
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Role for reader@verso.test' }),
+      'Admin',
+    )
+
+    expect(await screen.findByText('Could not change the role')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Role for reader@verso.test' })).toHaveValue('Member')
   })
 
   it('disables a user after confirmation, then enables them again', async () => {

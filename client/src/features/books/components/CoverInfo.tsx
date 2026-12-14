@@ -1,6 +1,7 @@
 import { RefreshCwIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { useRefreshEditionCover } from '@/features/books/hooks/useCoverMutations'
 import type { Copy } from '@/features/books/hooks/useCopies'
 import { coverSourceLabels } from '@/features/books/labels'
@@ -14,6 +15,7 @@ import { toast } from '@/lib/toast'
 export function CoverInfo({ copy }: { copy: Copy }) {
   const edition = copy.edition
   const refresh = useRefreshEditionCover(edition.id)
+  const canEdit = useCanEdit()
 
   // Your own photo replaces the edition's cover for this copy; what it came from no longer matters.
   if (copy.userCoverImageId) {
@@ -22,7 +24,8 @@ export function CoverInfo({ copy }: { copy: Copy }) {
 
   const pending = edition.coverStatus === 'Pending'
   // Offered when there is no cover, or only one borrowed from another edition (a better one may exist now).
-  const canRefresh = !pending && (edition.coverImageId === null || edition.coverSource === 'OtherEdition')
+  const canRefresh =
+    canEdit && !pending && (edition.coverImageId === null || edition.coverSource === 'OtherEdition')
 
   return (
     <div className="flex flex-col items-start gap-2">

@@ -4,7 +4,11 @@ import type { components } from '@/api/generated/schema'
 type UserRole = components['schemas']['UserRole']
 type InvitationStatus = components['schemas']['InvitationStatus']
 
-export const roleLabels: Record<UserRole, string> = { Admin: 'Admin', Member: 'Member' }
+export const roleLabels: Record<UserRole, string> = {
+  Viewer: 'Viewer',
+  Member: 'Member',
+  Admin: 'Admin',
+}
 
 export const invitationStatusLabels: Record<InvitationStatus, string> = {
   Pending: 'Pending',
@@ -16,7 +20,7 @@ export const invitationStatusLabels: Record<InvitationStatus, string> = {
 /** The invite form (docs/SPEC.md 7): who to invite, and as what. */
 export const inviteSchema = z.object({
   email: z.email('Enter a valid email address.'),
-  role: z.enum(['Member', 'Admin'] satisfies UserRole[]),
+  role: z.enum(['Member', 'Admin', 'Viewer'] satisfies UserRole[]),
 })
 
 export type InviteValues = z.infer<typeof inviteSchema>

@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { AppShell } from '@/app/shell/AppShell'
 import { RequireAdmin } from '@/features/admin/components/RequireAdmin'
+import { RequireEditor } from '@/features/auth/components/RequireEditor'
 import { RequireAuth } from '@/features/auth/components/RequireAuth'
 import { RouteErrorPage } from '@/routes/RouteErrorPage'
 
@@ -38,28 +39,34 @@ export const createRoutes = (): RouteObject[] => [
                 lazy: { Component: async () => (await import('@/routes/LibraryPage')).LibraryPage },
               },
               {
-                path: 'books/new',
-                lazy: { Component: async () => (await import('@/routes/NewBookPage')).NewBookPage },
-              },
-              {
-                path: 'books/bulk',
-                lazy: { Component: async () => (await import('@/routes/BulkAddPage')).BulkAddPage },
-              },
-              {
                 path: 'books/:copyId',
                 lazy: { Component: async () => (await import('@/routes/BookDetailPage')).BookDetailPage },
               },
               {
-                path: 'books/:copyId/edit',
-                lazy: { Component: async () => (await import('@/routes/EditBookPage')).EditBookPage },
+                // Pages that change data or export it: Viewers are sent back to the library (the API says 403).
+                element: <RequireEditor />,
+                children: [
+                  {
+                    path: 'books/new',
+                    lazy: { Component: async () => (await import('@/routes/NewBookPage')).NewBookPage },
+                  },
+                  {
+                    path: 'books/bulk',
+                    lazy: { Component: async () => (await import('@/routes/BulkAddPage')).BulkAddPage },
+                  },
+                  {
+                    path: 'books/:copyId/edit',
+                    lazy: { Component: async () => (await import('@/routes/EditBookPage')).EditBookPage },
+                  },
+                  {
+                    path: 'export',
+                    lazy: { Component: async () => (await import('@/routes/ExportPage')).ExportPage },
+                  },
+                ],
               },
               {
                 path: 'summary',
                 lazy: { Component: async () => (await import('@/routes/SummaryPage')).SummaryPage },
-              },
-              {
-                path: 'export',
-                lazy: { Component: async () => (await import('@/routes/ExportPage')).ExportPage },
               },
               {
                 // Guards both admin pages; the API checks the role again on every request.

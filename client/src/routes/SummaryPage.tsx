@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { PlusIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import type { QueryState } from '@/features/summary/query-state'
  */
 export function SummaryPage() {
   const { data, status, error, refetch } = useSummary()
+  const canEdit = useCanEdit()
   const query: QueryState = { status, error: error?.message, retry: () => void refetch() }
 
   return (
@@ -36,12 +38,14 @@ export function SummaryPage() {
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8">
           <h2 className="font-heading text-lg font-semibold">Nothing to summarize yet</h2>
           <p className="text-muted-foreground">Add a few books and their shape shows up here.</p>
-          <Button asChild>
-            <Link to="/books/new">
-              <PlusIcon aria-hidden="true" />
-              Add a book
-            </Link>
-          </Button>
+          {canEdit && (
+            <Button asChild>
+              <Link to="/books/new">
+                <PlusIcon aria-hidden="true" />
+                Add a book
+              </Link>
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

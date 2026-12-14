@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { NavUser } from '@/app/shell/NavUser'
+import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { useMe } from '@/features/auth/hooks/useMe'
 import {
   Sidebar,
@@ -35,6 +36,10 @@ interface NavItem {
 const navItems: NavItem[] = [
   { title: 'Library', to: '/', icon: LibraryIcon },
   { title: 'Summary', to: '/summary', icon: ChartColumnIcon },
+]
+
+// Pages that change data or export it; Viewers do not see them (docs/SPEC.md 12.4).
+const editorItems: NavItem[] = [
   { title: 'Add book', to: '/books/new', icon: BookPlusIcon },
   { title: 'Bulk add', to: '/books/bulk', icon: ScanBarcodeIcon },
   { title: 'Export', to: '/export', icon: DownloadIcon },
@@ -46,6 +51,7 @@ const adminItems: NavItem[] = [
 ]
 
 export function AppSidebar() {
+  const canEdit = useCanEdit()
   const isAdmin = useMe().data?.roles.includes('Admin') ?? false
   const closeOnMobile = useCloseSidebarOnMobile()
   return (
@@ -64,7 +70,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavGroup items={navItems} onNavigate={closeOnMobile} />
+        <NavGroup items={canEdit ? [...navItems, ...editorItems] : navItems} onNavigate={closeOnMobile} />
         {/* Hidden from members; the admin pages and the API check the role as well. */}
         {isAdmin && <NavGroup label="Admin" items={adminItems} onNavigate={closeOnMobile} />}
       </SidebarContent>

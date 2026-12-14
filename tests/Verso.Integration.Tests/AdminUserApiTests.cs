@@ -80,20 +80,20 @@ public class AdminUserApiTests(PostgresDatabase database) : ApiTestBase(database
     }
 
     [Fact]
-    public async Task The_last_admin_who_can_sign_in_cannot_be_disabled()
+    public async Task A_disabled_admin_is_signed_out_at_once_so_the_last_admin_cannot_be_disabled_through_them()
     {
         var first = await AdminClientAsync();
         var second = await AcceptInviteAsync(await InviteAsync(first, "another-admin@verso.test", "Admin"));
         var firstId = await IdOfAsync(first, VersoApiFactory.AdminEmail);
         var secondId = await IdOfAsync(first, "another-admin@verso.test");
 
-        // The second admin disables the first, whose session lives until its next check...
+        // The second admin disables the first. The first one's very next request is refused (docs/SPEC.md 7),
+        // so it cannot be used to disable the only admin left. (The use case also refuses that; see
+        // the "last admin" check in DisableUser.)
         Assert.Equal(HttpStatusCode.OK, (await PostAsync(second, $"/api/admin/users/{firstId}/disable")).StatusCode);
-        // ...but it cannot be used to disable the only admin left.
         var response = await PostAsync(first, $"/api/admin/users/{secondId}/disable");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("last admin", (await ReadJsonAsync(response)).GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

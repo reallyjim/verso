@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Verso.Application.Accounts;
 using Verso.Application.Libraries;
 using Verso.Infrastructure.Identity;
@@ -45,8 +46,11 @@ public static class AuthSetup
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.ConfigureApplicationCookie(ConfigureCookie);
 
-        // How often the cookie is checked against the database. Changing a password or disabling a user
-        // changes the security stamp, which ends other sessions within this interval.
+        // How often the cookie is checked against the security stamp. Changing a password changes the stamp,
+        // which ends other sessions within this interval. Roles and disabled accounts are checked on every
+        // request instead (see ConfigureCookie), as docs/SPEC.md 7 requires. Not zero: every re-validation
+        // re-issues the cookie, and the cookie handler then marks the response no-cache, which would stop the
+        // browser keeping cover images.
         services.Configure<SecurityStampValidatorOptions>(options =>
         {
             options.ValidationInterval = TimeSpan.FromMinutes(5);
@@ -78,7 +82,11 @@ public static class AuthSetup
                 .RequireAssertion(c => !c.User.HasClaim(cl => cl.Type == VersoClaims.MustChangePassword))
                 .Build())
             .AddPolicy(Policies.SignedIn, policy => policy.RequireAuthenticatedUser())
-            .AddPolicy(Policies.Admin, policy => policy
+            .AddPolicy(Policies.CanEdit, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole(nameof(Domain.Accounts.UserRole.Member), nameof(Domain.Accounts.UserRole.Admin))
+                .RequireAssertion(c => !c.User.HasClaim(cl => cl.Type == VersoClaims.MustChangePassword)))
+            .AddPolicy(Policies.CanAdmin, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireRole(nameof(Domain.Accounts.UserRole.Admin))
                 .RequireAssertion(c => !c.User.HasClaim(cl => cl.Type == VersoClaims.MustChangePassword)));
@@ -123,6 +131,42 @@ public static class AuthSetup
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
                 return;
+            }
+
+            // Roles and disabled accounts take effect on the next request (docs/SPEC.md 7): one small query
+            // reads them from the database, and the cookie is only re-issued when something changed.
+            var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (Guid.TryParse(userId, out var id) && context.Principal?.Identity is ClaimsIdentity current)
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<VersoDbContext>();
+                var account = await db.Users.AsNoTracking()
+                    .Where(u => u.Id == id)
+                    .Select(u => new
+                    {
+                        u.DisabledAt,
+                        Roles = (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where ur.UserId == u.Id select r.Name!).ToList(),
+                    })
+                    .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (account is null || account.DisabledAt is not null)
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    return;
+                }
+
+                var inCookie = context.Principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Order().ToList();
+                if (!inCookie.SequenceEqual(account.Roles.Order()))
+                {
+                    var identity = new ClaimsIdentity(current);
+                    foreach (var claim in identity.FindAll(ClaimTypes.Role).ToList())
+                    {
+                        identity.RemoveClaim(claim);
+                    }
+
+                    identity.AddClaims(account.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
+                    context.ReplacePrincipal(new ClaimsPrincipal(identity));
+                    context.ShouldRenew = true;
+                }
             }
 
             await checkSecurityStamp(context);

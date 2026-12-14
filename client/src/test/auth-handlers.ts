@@ -10,6 +10,13 @@ export const member: Me = {
   mustChangePassword: false,
 }
 
+export const viewer: Me = {
+  id: '0193a4d2-0000-7000-8000-0000000000b1',
+  email: 'guest@verso.test',
+  roles: ['Viewer'],
+  mustChangePassword: false,
+}
+
 export const admin: Me = {
   id: '0193a4d2-0000-7000-8000-0000000000a1',
   email: 'admin@verso.test',

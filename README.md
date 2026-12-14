@@ -115,14 +115,19 @@ images are not included (they are referenced by ID); back them up with the `cove
   `ADMIN_INITIAL_PASSWORD` (at least 12 characters) and stops with a clear error if they are missing. The
   admin must choose a new password at first sign-in. Afterwards the two variables are ignored.
 - **Invitations:** Verso is invite-only. On **Admin → Invitations** an admin enters an email address and a
-  role (Member or Admin) and gets a one-time link, valid for 7 days, to send to the person themselves
+  role (Viewer, Member or Admin) and gets a one-time link, valid for 7 days, to send to the person themselves
   (there is no email delivery). The link is shown only once; **Copy link** needs HTTPS or localhost, and
   on plain http the button selects the link for Ctrl+C. Inviting the same email again revokes the earlier
   link, and an unused link can be revoked from the list.
 - **Users:** **Admin → Users** lists every account. **Disable** stops a user from signing in and ends their
-  sessions within 5 minutes (when the session is next checked); their books are kept. **Enable** undoes it.
-  An admin cannot disable their own account or the last admin who can still sign in. The admin pages are
-  hidden from members, and the API refuses them with 403 regardless.
+  sessions on their next request; their books are kept. **Enable** undoes it. The **Role** drop-down on each
+  row changes someone's role, and that also applies on their next request, without signing in again. An
+  admin cannot disable their own account or the last admin who can still sign in, and the last admin cannot
+  be demoted.
+- **Roles:** a **Viewer** can browse, search, open details and see the Summary, but cannot change anything,
+  look up an ISBN or export. A **Member** can also add, edit and delete books and covers, look up ISBNs,
+  bulk add and export. An **Admin** can also use the admin pages. The screens hide what a role cannot do,
+  and the API refuses it with 403 regardless.
 - **Sessions:** an HttpOnly cookie, sliding 7 days, never longer than 30 days. Passwords lock for 15
   minutes after 5 failed attempts.
 - **Anti-forgery:** every POST/PUT/PATCH/DELETE under `/api` needs the `X-XSRF-TOKEN` header, copied from

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Verso.Api.Auth;
 using Verso.Application.Books;
 using Verso.Application.Covers;
 using Verso.Application.Common;
@@ -19,11 +20,11 @@ public static class BookEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapGet("/", ListCopies).WithName("ListCopies");
         group.MapGet("/{id:guid}", GetCopy).WithName("GetCopy").ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPost("/", CreateCopy).WithName("CreateCopy").ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPost("/batch", CreateCopiesBatch).WithName("CreateCopiesBatch");
-        group.MapPut("/{id:guid}", UpdateCopy).WithName("UpdateCopy")
+        group.MapPost("/", CreateCopy).WithName("CreateCopy").RequireAuthorization(Policies.CanEdit).ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapPost("/batch", CreateCopiesBatch).WithName("CreateCopiesBatch").RequireAuthorization(Policies.CanEdit);
+        group.MapPut("/{id:guid}", UpdateCopy).WithName("UpdateCopy").RequireAuthorization(Policies.CanEdit)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapDelete("/{id:guid}", DeleteCopy).WithName("DeleteCopy").ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapDelete("/{id:guid}", DeleteCopy).WithName("DeleteCopy").RequireAuthorization(Policies.CanEdit).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     public static void MapEditions(RouteGroupBuilder group)
@@ -32,10 +33,10 @@ public static class BookEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         group.MapGet("/{id:guid}", GetEdition).WithName("GetEdition").ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPost("/{id:guid}/cover/refresh", RefreshEditionCover).WithName("RefreshEditionCover")
+        group.MapPost("/{id:guid}/cover/refresh", RefreshEditionCover).WithName("RefreshEditionCover").RequireAuthorization(Policies.CanEdit)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPost("/", CreateEdition).WithName("CreateEdition").ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPut("/{id:guid}", UpdateEdition).WithName("UpdateEdition")
+        group.MapPost("/", CreateEdition).WithName("CreateEdition").RequireAuthorization(Policies.CanEdit).ProducesProblem(StatusCodes.Status409Conflict);
+        group.MapPut("/{id:guid}", UpdateEdition).WithName("UpdateEdition").RequireAuthorization(Policies.CanEdit)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 

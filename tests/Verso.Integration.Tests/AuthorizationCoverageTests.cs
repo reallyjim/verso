@@ -44,9 +44,19 @@ public class AuthorizationCoverageTests(PostgresDatabase database) : ApiTestBase
                 Assert.True(requiresAuth, $"{route} has no authorization requirement.");
             }
 
+            // Every request that changes data, and the ISBN lookup and export, is for Members and Admins only.
+            var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
+            var changesData = methods.Any(m => m is "POST" or "PUT" or "PATCH" or "DELETE");
+            var forEditors = (changesData && !route.StartsWith("api/auth/", StringComparison.Ordinal) && !route.StartsWith("api/admin/", StringComparison.Ordinal))
+                || route is "api/export" or "api/lookup/isbn";
+            if (forEditors)
+            {
+                Assert.Contains(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(), a => a.Policy == Policies.CanEdit);
+            }
+
             if (route.StartsWith("api/admin/", StringComparison.Ordinal))
             {
-                Assert.Contains(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(), a => a.Policy == Policies.Admin);
+                Assert.Contains(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(), a => a.Policy == Policies.CanAdmin);
             }
         }
     }

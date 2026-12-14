@@ -12,6 +12,7 @@ import { ZoomableCover } from '@/features/books/components/ZoomableCover'
 import { useCopy, type Copy } from '@/features/books/hooks/useCopies'
 import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
 import { conditionLabels, formatLabels, readingStatusLabels, roleLabels } from '@/features/books/labels'
+import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { toast } from '@/lib/toast'
 import { useRequiredParam } from '@/lib/use-required-param'
 
@@ -44,6 +45,7 @@ export function BookNotFound() {
 }
 
 function BookDetail({ copy }: { copy: Copy }) {
+  const canEdit = useCanEdit()
   const navigate = useNavigate()
   const deleteCopy = useDeleteCopy(copy.id)
   const edition = copy.edition
@@ -98,7 +100,7 @@ function BookDetail({ copy }: { copy: Copy }) {
             author={edition.hasUnknownAuthor ? null : edition.authors.map((a) => a.name).join(', ')}
           />
           <CoverInfo copy={copy} />
-          <CoverPhotoControls copy={copy} />
+          {canEdit && <CoverPhotoControls copy={copy} />}
         </div>
         <div className="flex flex-col gap-3">
           <div>
@@ -115,26 +117,28 @@ function BookDetail({ copy }: { copy: Copy }) {
             </p>
           </div>
           <FlagBadges {...copy} />
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link to={`/books/${copy.id}/edit`}>
-                <PencilIcon aria-hidden="true" />
-                Edit
-              </Link>
-            </Button>
-            <ConfirmDialog
-              trigger={
-                <Button variant="destructive" disabled={deleteCopy.isPending}>
-                  <Trash2Icon aria-hidden="true" />
-                  Delete
-                </Button>
-              }
-              title="Delete this book?"
-              description={`"${edition.title}" will be removed from your library. This cannot be undone.`}
-              confirmLabel="Delete"
-              onConfirm={onDelete}
-            />
-          </div>
+          {canEdit && (
+            <div className="flex gap-2">
+              <Button asChild variant="outline">
+                <Link to={`/books/${copy.id}/edit`}>
+                  <PencilIcon aria-hidden="true" />
+                  Edit
+                </Link>
+              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button variant="destructive" disabled={deleteCopy.isPending}>
+                    <Trash2Icon aria-hidden="true" />
+                    Delete
+                  </Button>
+                }
+                title="Delete this book?"
+                description={`"${edition.title}" will be removed from your library. This cannot be undone.`}
+                confirmLabel="Delete"
+                onConfirm={onDelete}
+              />
+            </div>
+          )}
         </div>
       </div>
 

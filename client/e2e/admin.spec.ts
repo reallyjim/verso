@@ -9,9 +9,10 @@ test.skip(!hasThrowawayStack, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run
 
 const password = 'admin-spec-password-1'
 
-async function invite(page: Page, email: string): Promise<string> {
+async function invite(page: Page, email: string, role?: 'Viewer' | 'Member' | 'Admin'): Promise<string> {
   await page.goto('/admin/invitations')
   await page.getByLabel('Email address').fill(email)
+  if (role) await page.getByLabel('Role').selectOption(role)
   await page.getByRole('button', { name: 'Create invitation' }).click()
   await expect(page.getByText(`Invitation for ${email} created`)).toBeVisible()
   const link = new URL(await page.getByLabel('Invitation link').inputValue())
@@ -71,4 +72,31 @@ test('disable an account, so it cannot sign in, then enable it again', async ({ 
   await expect(allowed.getByRole('heading', { name: 'Library' })).toBeVisible()
   // A member sees no admin links.
   await expect(allowed.getByRole('link', { name: 'Users' })).toHaveCount(0)
+})
+
+test('a Viewer sees no editing controls until an admin makes them a Member', async ({ page, browser }) => {
+  const email = `viewer-${String(Date.now())}${String(Math.floor(Math.random() * 1000))}@verso.test`
+  await signIn(page)
+  const path = await invite(page, email, 'Viewer')
+  const viewer = await (await browser.newContext()).newPage()
+  await viewer.goto(path)
+  await viewer.getByLabel('Password', { exact: true }).fill(password)
+  await viewer.getByLabel('Confirm password').fill(password)
+  await viewer.getByRole('button', { name: 'Create account' }).click()
+  await expect(viewer.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await expect(viewer.getByRole('link', { name: 'Summary' })).toBeVisible()
+  await expect(viewer.getByRole('link', { name: 'Add book' })).toHaveCount(0)
+  await expect(viewer.getByRole('link', { name: 'Export' })).toHaveCount(0)
+
+  // Typing an editing address sends a Viewer back to the library.
+  await viewer.goto('/books/new')
+  await expect(viewer.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await expect(viewer).toHaveURL(/\/$/)
+
+  // The role change applies on their next request, without signing in again.
+  await page.goto('/admin/users')
+  await page.getByRole('combobox', { name: `Role for ${email}` }).selectOption('Member')
+  await expect(page.getByText('Role changed', { exact: true })).toBeVisible()
+  await viewer.reload()
+  await expect(viewer.getByRole('link', { name: 'Add book' }).first()).toBeVisible()
 })

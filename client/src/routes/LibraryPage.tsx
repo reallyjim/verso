@@ -4,6 +4,7 @@ import { Pager } from '@/components/shared/Pager'
 import { ErrorState } from '@/components/shared/PageStates'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
 import { CopyCard } from '@/features/books/components/CopyCard'
 import { useCopyList } from '@/features/books/hooks/useCopies'
 import { ActiveFilters } from '@/features/library/components/ActiveFilters'
@@ -40,6 +41,7 @@ const cleared: Partial<LibraryView> = Object.fromEntries(
  */
 export function LibraryPage() {
   const { view, update } = useLibraryView()
+  const canEdit = useCanEdit()
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useCopyList(toListQuery(view))
   const page = view.page ?? 1
   const narrowed = isNarrowed(view)
@@ -68,27 +70,29 @@ export function LibraryPage() {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            {/* Takes the search, filters and sort along, so the export page can offer "only these". */}
-            <Link
-              to={{
-                pathname: '/export',
-                search: writeView({ ...view, page: undefined, view: undefined }).toString(),
-              }}
-            >
-              <DownloadIcon aria-hidden="true" />
-              Export
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link to="/books/new">
-              <PlusIcon aria-hidden="true" />
-              Add book
-            </Link>
-          </Button>
-          <LibraryMenu />
-        </div>
+        {canEdit && (
+          <div className="flex gap-2">
+            <Button asChild variant="outline">
+              {/* Takes the search, filters and sort along, so the export page can offer "only these". */}
+              <Link
+                to={{
+                  pathname: '/export',
+                  search: writeView({ ...view, page: undefined, view: undefined }).toString(),
+                }}
+              >
+                <DownloadIcon aria-hidden="true" />
+                Export
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/books/new">
+                <PlusIcon aria-hidden="true" />
+                Add book
+              </Link>
+            </Button>
+            <LibraryMenu />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -191,13 +195,18 @@ function NoMatches({ onClear }: { onClear: () => void }) {
 }
 
 function EmptyLibrary() {
+  const canEdit = useCanEdit()
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
       <h2 className="font-heading text-lg font-semibold">No books yet</h2>
-      <p className="max-w-sm text-muted-foreground">Add the books you own, one at a time for now.</p>
-      <Button asChild>
-        <Link to="/books/new">Add your first book</Link>
-      </Button>
+      <p className="max-w-sm text-muted-foreground">
+        {canEdit ? 'Add the books you own, one at a time for now.' : 'Nobody has added any books yet.'}
+      </p>
+      {canEdit && (
+        <Button asChild>
+          <Link to="/books/new">Add your first book</Link>
+        </Button>
+      )}
     </div>
   )
 }

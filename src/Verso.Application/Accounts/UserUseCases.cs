@@ -42,6 +42,31 @@ public sealed class DisableUser(IUserAccounts accounts, ICurrentUser currentUser
     }
 }
 
+/// <summary>
+/// Changes a user's role (docs/SPEC.md 7). The last admin who can sign in cannot be demoted, so the library
+/// always has someone who can manage it. Choosing the role the user already has changes nothing.
+/// </summary>
+public sealed class ChangeUserRole(IUserAccounts accounts)
+{
+    public async Task<UserSummary> HandleAsync(Guid id, UserRole role, CancellationToken cancellationToken)
+    {
+        var user = await accounts.FindAsync(id, cancellationToken) ?? throw new NotFoundException("User not found.");
+        if (user.Role == role)
+        {
+            return user;
+        }
+
+        if (user.Role == UserRole.Admin && user.DisabledAt is null
+            && await accounts.CountEnabledAdminsAsync(cancellationToken) <= 1)
+        {
+            throw new ConflictException("This is the last admin who can sign in, so it cannot be demoted.");
+        }
+
+        await accounts.SetRoleAsync(id, role, cancellationToken);
+        return user with { Role = role };
+    }
+}
+
 /// <summary>Lets a disabled user sign in again. Enabling an enabled user changes nothing.</summary>
 public sealed class EnableUser(IUserAccounts accounts)
 {

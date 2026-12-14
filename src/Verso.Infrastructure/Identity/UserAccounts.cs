@@ -71,7 +71,16 @@ internal sealed class UserAccounts(
         Check(disabledAt is null ? await userManager.UpdateAsync(user) : await userManager.UpdateSecurityStampAsync(user), "user");
     }
 
-    /// <summary>Each user with their role. Every account has exactly one role (Admin or Member).</summary>
+    public async Task SetRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(id.ToString())
+            ?? throw new NotFoundException("User not found.");
+        var current = await userManager.GetRolesAsync(user);
+        Check(await userManager.RemoveFromRolesAsync(user, current), "role");
+        Check(await userManager.AddToRoleAsync(user, role.ToString()), "role");
+    }
+
+    /// <summary>Each user with their role. Every account has exactly one role (Admin, Member or Viewer).</summary>
     private IQueryable<UserRow> UsersWithRoles() =>
         from user in db.Users
         join userRole in db.UserRoles on user.Id equals userRole.UserId

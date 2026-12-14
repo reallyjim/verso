@@ -55,6 +55,11 @@ describe('AdminInvitationsPage', () => {
 
     expect(await screen.findByText('No invitations yet.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Email address'), 'new@verso.test')
+    expect(
+      within(screen.getByLabelText('Role'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Viewer', 'Member', 'Admin'])
     await user.selectOptions(screen.getByLabelText('Role'), 'Admin')
     await user.click(screen.getByRole('button', { name: 'Create invitation' }))
 

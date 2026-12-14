@@ -21,6 +21,7 @@ public static class ApplicationRegistration
         services.AddScoped<AcceptInvitation>();
         services.AddScoped<ListUsers>();
         services.AddScoped<DisableUser>();
+        services.AddScoped<ChangeUserRole>();
         services.AddScoped<EnableUser>();
 
         services.AddScoped<EditionWriter>();

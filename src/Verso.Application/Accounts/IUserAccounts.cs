@@ -9,7 +9,7 @@ namespace Verso.Application.Accounts;
 /// </summary>
 public interface IUserAccounts
 {
-    /// <summary>Creates the Admin and Member roles if they don't exist yet. Safe to call on every start.</summary>
+    /// <summary>Creates the Admin, Member and Viewer roles if they don't exist yet. Safe to call on every start.</summary>
     Task EnsureRolesExistAsync(CancellationToken cancellationToken);
 
     Task<bool> AnyUsersAsync(CancellationToken cancellationToken);
@@ -35,6 +35,12 @@ public interface IUserAccounts
     /// the security stamp, which ends the user's sessions. Saves immediately.
     /// </summary>
     Task SetDisabledAsync(Guid id, DateTimeOffset? disabledAt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gives the user a different role. Each request reads the role from the database (AuthSetup), so the
+    /// user's next request has the new role and they stay signed in. Saves immediately.
+    /// </summary>
+    Task SetRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken);
 }
 
 /// <summary>An account as the admin pages list it. A disabled user cannot sign in.</summary>

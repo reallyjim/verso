@@ -19,11 +19,11 @@ public static class ApiRoutes
         BookEndpoints.MapFacets(api.MapGroup("/facets").RequireAuthorization());
         SummaryEndpoints.Map(api.MapGroup("/summary").RequireAuthorization());
         BookEndpoints.MapTags(api.MapGroup("/tags").RequireAuthorization());
-        ExportEndpoints.Map(api.MapGroup("/export").RequireAuthorization());
-        LookupEndpoints.Map(api.MapGroup("/lookup").RequireAuthorization());
+        ExportEndpoints.Map(api.MapGroup("/export").RequireAuthorization(Policies.CanEdit));
+        LookupEndpoints.Map(api.MapGroup("/lookup").RequireAuthorization(Policies.CanEdit));
         CoverEndpoints.MapCovers(api.MapGroup("/covers").RequireAuthorization());
         CoverEndpoints.MapCopyCovers(api.MapGroup("/copies").RequireAuthorization());
-        AdminInvitationEndpoints.Map(api.MapGroup("/admin/invitations").RequireAuthorization(Policies.Admin));
-        AdminUserEndpoints.Map(api.MapGroup("/admin/users").RequireAuthorization(Policies.Admin));
+        AdminInvitationEndpoints.Map(api.MapGroup("/admin/invitations").RequireAuthorization(Policies.CanAdmin));
+        AdminUserEndpoints.Map(api.MapGroup("/admin/users").RequireAuthorization(Policies.CanAdmin));
     }
 }
