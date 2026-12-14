@@ -6,6 +6,7 @@ import {
   MailPlusIcon,
   ScanBarcodeIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -43,6 +44,7 @@ const navItems: NavItem[] = [
 const editorItems: NavItem[] = [
   { title: 'Add book', to: '/books/new', icon: BookPlusIcon },
   { title: 'Bulk add', to: '/books/bulk', icon: ScanBarcodeIcon },
+  { title: 'Needs attention', to: '/attention', icon: TriangleAlertIcon },
   { title: 'Trash', to: '/trash', icon: Trash2Icon },
   { title: 'Export', to: '/export', icon: DownloadIcon },
 ]

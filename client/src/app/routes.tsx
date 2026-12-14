@@ -59,6 +59,10 @@ export const createRoutes = (): RouteObject[] => [
                     lazy: { Component: async () => (await import('@/routes/EditBookPage')).EditBookPage },
                   },
                   {
+                    path: 'attention',
+                    lazy: { Component: async () => (await import('@/routes/AttentionPage')).AttentionPage },
+                  },
+                  {
                     path: 'trash',
                     lazy: { Component: async () => (await import('@/routes/TrashPage')).TrashPage },
                   },

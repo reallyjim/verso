@@ -44,7 +44,7 @@ test('restore a deleted book from the Trash', async ({ page }) => {
   await addBook(page, title)
   await deleteOpenBook(page)
 
-  await page.getByRole('link', { name: 'Trash' }).click()
+  await page.getByRole('link', { name: 'Trash', exact: true }).click()
   const row = page.getByRole('row', { name: new RegExp(title) })
   await expect(row).toContainText('days left')
   await row.getByRole('button', { name: `Restore ${title}` }).click()
@@ -60,7 +60,7 @@ test('delete a book forever from the Trash, after confirming', async ({ page }) 
   await addBook(page, title)
   await deleteOpenBook(page)
 
-  await page.getByRole('link', { name: 'Trash' }).click()
+  await page.getByRole('link', { name: 'Trash', exact: true }).click()
   const row = page.getByRole('row', { name: new RegExp(title) })
   await row.getByRole('button', { name: `Delete ${title} forever` }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete forever' }).click()

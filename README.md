@@ -43,6 +43,14 @@ days left; from there a book can be **restored** exactly as it was, **deleted fo
 **emptied** (both ask first). A daily background job removes books that have been in the Trash longer than
 `TRASH_RETENTION_DAYS`, together with their photo file. The edition and its shared cover are never removed.
 
+## Needs attention
+**Needs attention** in the sidebar (Members and Admins) checks the library for gaps: books with no cover, no
+publication year or no format, signed books with no notes, and possible duplicates (editions with the same title
+and first author but different ISBNs, which is often a legitimate hardcover and paperback pair). Each check is a
+card with a count; open one to see its books ten at a time, each with an **Edit** link (and **Refresh cover** for
+missing covers). Search, filters and sort narrow every card at once, and the checks you show, the open cards and
+their pages are kept in the URL. Nothing is changed automatically, and fixing a book removes it from its list.
+
 ## Covers
 A cover is looked up in the background, so adding a book never waits for it: the book appears at once with a
 generated placeholder (its title and author on a theme color), and the cover swaps in a few seconds later.
@@ -390,7 +398,7 @@ npm run e2e                               # or: E2E_BASE_URL=http://localhost:51
 ```
 
 The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

@@ -276,6 +276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAttentionCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attention/{check}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAttentionCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trash": {
         parameters: {
             query?: never;
@@ -527,6 +559,25 @@ export interface components {
             token: string;
             password: string;
         };
+        AttentionCount: {
+            check: string;
+            /** Format: int32 */
+            count: number;
+        };
+        AttentionCounts: {
+            checks: components["schemas"]["AttentionCount"][];
+        };
+        AttentionPage: {
+            check: string;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            copies: components["schemas"]["CopySummary"][];
+            groups: components["schemas"]["DuplicateGroup"][];
+        };
         BatchCopyItem: {
             /** Format: uuid */
             editionId: string;
@@ -667,6 +718,25 @@ export interface components {
         CreateInvitationRequest: {
             email: string;
             role?: components["schemas"]["UserRole"];
+        };
+        DuplicateEdition: {
+            /** Format: uuid */
+            editionId: string;
+            title: string;
+            isbn13: null | string;
+            /** Format: int32 */
+            publicationYear: null | number;
+            format: null | components["schemas"]["BookFormat"];
+            publisher: null | string;
+            /** Format: int32 */
+            copies: number;
+            /** Format: uuid */
+            firstCopyId: string;
+        };
+        DuplicateGroup: {
+            title: string;
+            authors: string;
+            editions: components["schemas"]["DuplicateEdition"][];
         };
         EditionDto: {
             /** Format: uuid */
@@ -1913,6 +1983,147 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAttentionCounts: {
+        parameters: {
+            query?: {
+                q?: string;
+                author?: string;
+                tag?: string;
+                format?: components["schemas"]["BookFormat"];
+                condition?: components["schemas"]["CopyCondition"];
+                readingStatus?: components["schemas"]["ReadingStatus"];
+                signed?: boolean;
+                firstEdition?: boolean;
+                rare?: boolean;
+                location?: string;
+                yearFrom?: number;
+                yearTo?: number;
+                acquiredFrom?: string;
+                acquiredTo?: string;
+                sort?: components["schemas"]["CopySort"];
+                dir?: components["schemas"]["SortDirection"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttentionCounts"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAttentionCheck: {
+        parameters: {
+            query?: {
+                q?: string;
+                author?: string;
+                tag?: string;
+                format?: components["schemas"]["BookFormat"];
+                condition?: components["schemas"]["CopyCondition"];
+                readingStatus?: components["schemas"]["ReadingStatus"];
+                signed?: boolean;
+                firstEdition?: boolean;
+                rare?: boolean;
+                location?: string;
+                yearFrom?: number;
+                yearTo?: number;
+                acquiredFrom?: string;
+                acquiredTo?: string;
+                sort?: components["schemas"]["CopySort"];
+                dir?: components["schemas"]["SortDirection"];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                check: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttentionPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

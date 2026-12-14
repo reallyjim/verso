@@ -92,6 +92,9 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VersoDbContext).Assembly);
 
+        modelBuilder.HasDbFunction(typeof(AttentionFunctions).GetMethod(nameof(AttentionFunctions.MatchKey))!)
+            .HasName("verso_match_key");
+
         modelBuilder.Entity<Copy>()
             .HasQueryFilter(LibraryFilter, c => c.LibraryId == CurrentLibraryId)
             .HasQueryFilter(NotTrashedFilter, c => c.DeletedAt == null);

@@ -515,11 +515,11 @@ A page at `/attention`, for Members and Admins (Viewers get 403 and no link), th
 | `possible-duplicates` | Editions in this library that share a normalized title (case, punctuation and leading "The" ignored) and first author but have different ISBNs, shown as groups. Different formats of one book (hardcover and paperback) are often legitimate, so this is a prompt to look, not an error. |
 
 **Behavior**
-- One card per check: title, a one-line explanation, and the count. A check with nothing to fix shows "Nothing to fix". Opening a card shows the first 10 rows (cover, title, first author, the problem) and "Show all" pages through the rest. Each row links to the copy's edit page; `no-cover` rows also offer "Refresh cover" (section 10.4), and a duplicate group links to each edition's copies.
+- One card per check: title, a one-line explanation, and the count. A check with nothing to fix shows "Nothing to fix". Opening a card shows 10 rows at a time (cover, title, first author, the problem) with Previous and Next to page through the rest. Each row links to the copy's edit page; `no-cover` rows also offer "Refresh cover" (section 10.4), and a duplicate group lists its editions (ISBN, format, year, publisher, number of copies), each linking to its first copy.
 - Every check is limited to the current library and ignores trashed copies.
 - **Filtering.** The page has a filter bar that applies to every card at once:
   - *Checks:* toggles to show only some of the checks (all are shown by default).
-  - *Search* (title, author, ISBN), *author*, *tag*, *location* and *signed*, with the same meaning as the library list's filters (section 9). The library list's filter controls are reused, not rebuilt.
+  - *Search* and every filter of the library list (author, tag, format, condition, reading status, signed, first edition, rare, location, year and acquired ranges), with the same meaning as in section 9. The library list's filter controls are reused, not rebuilt.
   - Counts on the cards always reflect the active filters. A card with no matches shows "No matches", which is different from "Nothing to fix".
   - "Clear filters" resets everything.
 - **Sorting.** One sort applies to the rows in every card: title, author (sort name), publication year, or date added, ascending or descending. The default is date added, newest first, so books you just scanned come first. A duplicate group is placed by its first member in the chosen order.

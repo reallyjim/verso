@@ -30,11 +30,15 @@ interface SortSelectProps {
   /** "Best match" is only offered while searching. */
   searching: boolean
   onChange: (order: Order) => void
+  /** Restricts the choices to these sorts (the Needs attention page offers four). Default: all. */
+  sorts?: CopySort[]
 }
 
 /** One drop-down for sort field and direction together, so a single choice reads as a sentence. */
-export function SortSelect({ value, searching, onChange }: SortSelectProps) {
-  const choices = orders.filter((order) => searching || order.sort !== 'Relevance')
+export function SortSelect({ value, searching, onChange, sorts }: SortSelectProps) {
+  const choices = orders.filter((order) =>
+    sorts ? sorts.includes(order.sort) : searching || order.sort !== 'Relevance',
+  )
 
   return (
     <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '@/api/client'
 import { restartCoverPolling } from '@/features/books/cover-polling'
+import { attentionKeys } from '@/features/attention/hooks/attention-keys'
 import { copyKeys } from '@/features/books/hooks/book-keys'
 
 /** Uploads the user's own photo of a copy, shown instead of the edition's cover. */
@@ -22,7 +23,12 @@ export function useSetCopyCover(id: string) {
         }),
       ),
     // The copy (detail and lists) now has a different picture and version.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+        // A new or removed photo changes the Needs attention "No cover" list.
+        queryClient.invalidateQueries({ queryKey: attentionKeys.all }),
+      ]),
   })
 }
 
@@ -30,7 +36,12 @@ export function useRemoveCopyCover(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => unwrap(api.DELETE('/api/copies/{id}/cover', { params: { path: { id } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+        // A new or removed photo changes the Needs attention "No cover" list.
+        queryClient.invalidateQueries({ queryKey: attentionKeys.all }),
+      ]),
   })
 }
 
@@ -46,7 +57,10 @@ export function useRefreshEditionCover(editionId: string) {
       unwrap(api.POST('/api/editions/{id}/cover/refresh', { params: { path: { id: editionId } } })),
     onSuccess: () => {
       restartCoverPolling(queryClient, copyKeys.all)
-      return queryClient.invalidateQueries({ queryKey: copyKeys.all })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: attentionKeys.all }),
+      ])
     },
   })
 }
@@ -58,7 +72,10 @@ export function useFindMissingCovers() {
     mutationFn: () => unwrap(api.POST('/api/covers/find-missing')),
     onSuccess: () => {
       restartCoverPolling(queryClient, copyKeys.all)
-      return queryClient.invalidateQueries({ queryKey: copyKeys.all })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: attentionKeys.all }),
+      ])
     },
   })
 }

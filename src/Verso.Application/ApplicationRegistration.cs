@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Attention;
 using Verso.Application.Books;
 using Verso.Application.Covers;
 using Verso.Application.Lookup;
@@ -38,6 +39,8 @@ public static class ApplicationRegistration
         services.AddScoped<DeleteCopyForever>();
         services.AddScoped<EmptyTrash>();
         services.AddScoped<PurgeExpiredTrash>();
+        services.AddScoped<GetAttentionCounts>();
+        services.AddScoped<GetAttentionCheck>();
         services.AddScoped<ListTags>();
         services.AddScoped<GetFacets>();
         services.AddScoped<GetSummary>();

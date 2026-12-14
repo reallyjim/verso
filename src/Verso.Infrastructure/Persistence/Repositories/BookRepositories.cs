@@ -84,15 +84,8 @@ internal sealed class CopyRepository(VersoDbContext db) : ICopyRepository
     {
         var rows = CopySearchQuery.Apply(db, filter);
         var total = await rows.CountAsync(cancellationToken);
-        var items = await CopySearchQuery.Sort(db, rows, filter.Search, order)
-            .Skip(paging.Skip).Take(paging.PageSize)
-            .Select(x => new CopySummary(
-                x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
-                x.Edition.PublicationYear, x.Edition.Format, x.Copy.IsSigned, x.Copy.IsFirstEdition,
-                x.Copy.IsRareCollectible, x.Copy.ReadingStatus, x.Copy.UserCoverImageId ?? x.Edition.CoverImageId,
-                x.Copy.UserCoverImageId != null ? CoverStatus.Found : x.Edition.CoverStatus,
-                x.Copy.UserCoverImageId != null ? null : x.Edition.CoverSource,
-                x.Copy.CreatedAt))
+        var items = await CopySearchQuery.ToSummaries(
+                CopySearchQuery.Sort(db, rows, filter.Search, order).Skip(paging.Skip).Take(paging.PageSize))
             .ToListAsync(cancellationToken);
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);
     }

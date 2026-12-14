@@ -159,6 +159,16 @@ internal static class CopySearchQuery
         return rows;
     }
 
+    /// <summary>The list-row shape of a copy and its edition: what the library list and Needs attention show.</summary>
+    public static IQueryable<CopySummary> ToSummaries(IQueryable<Row> rows) =>
+        rows.Select(x => new CopySummary(
+            x.Copy.Id, x.Edition.Id, x.Edition.Title, x.Edition.Subtitle, x.Edition.AuthorNames,
+            x.Edition.PublicationYear, x.Edition.Format, x.Copy.IsSigned, x.Copy.IsFirstEdition,
+            x.Copy.IsRareCollectible, x.Copy.ReadingStatus, x.Copy.UserCoverImageId ?? x.Edition.CoverImageId,
+            x.Copy.UserCoverImageId != null ? CoverStatus.Found : x.Edition.CoverStatus,
+            x.Copy.UserCoverImageId != null ? null : x.Edition.CoverSource,
+            x.Copy.CreatedAt));
+
     public static IQueryable<Row> Sort(VersoDbContext db, IQueryable<Row> rows, SearchText? search, CopyOrder order)
     {
         var descending = order.Direction == SortDirection.Desc;
