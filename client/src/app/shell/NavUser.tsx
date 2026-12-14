@@ -15,7 +15,7 @@ import { useMe } from '@/features/auth/hooks/useMe'
 
 /** The user menu at the bottom of the sidebar. */
 export function NavUser() {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
   const me = useMe()
   const logout = useLogout()
   const navigate = useNavigate()
@@ -50,7 +50,7 @@ export function NavUser() {
             <DropdownMenuLabel className="truncate font-normal">{email}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link to="/change-password">
+              <Link to="/change-password" onClick={() => setOpenMobile(false)}>
                 <KeyRoundIcon aria-hidden="true" />
                 Change password
               </Link>

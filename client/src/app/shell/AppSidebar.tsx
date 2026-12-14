@@ -23,6 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 
 interface NavItem {
@@ -46,13 +47,14 @@ const adminItems: NavItem[] = [
 
 export function AppSidebar() {
   const isAdmin = useMe().data?.roles.includes('Admin') ?? false
+  const closeOnMobile = useCloseSidebarOnMobile()
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link to="/">
+              <Link to="/" onClick={closeOnMobile}>
                 {/* The small mark from client/public; the "Verso" text beside it names the link. */}
                 <img src="/favicon.svg" alt="" className="size-8 shrink-0" />
                 <span className="truncate font-heading text-base font-semibold">Verso</span>
@@ -62,9 +64,9 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavGroup items={navItems} />
+        <NavGroup items={navItems} onNavigate={closeOnMobile} />
         {/* Hidden from members; the admin pages and the API check the role as well. */}
-        {isAdmin && <NavGroup label="Admin" items={adminItems} />}
+        {isAdmin && <NavGroup label="Admin" items={adminItems} onNavigate={closeOnMobile} />}
       </SidebarContent>
       <SidebarFooter>
         <NavUser />
@@ -74,7 +76,22 @@ export function AppSidebar() {
   )
 }
 
-function NavGroup({ label, items }: { label?: string; items: NavItem[] }) {
+// On a phone the sidebar is a slide-over sheet that stays open after a navigation unless told to close.
+// Closing in the click handler (an event) is simpler than an effect that watches the location.
+function useCloseSidebarOnMobile() {
+  const { setOpenMobile } = useSidebar()
+  return () => setOpenMobile(false)
+}
+
+function NavGroup({
+  label,
+  items,
+  onNavigate,
+}: {
+  label?: string
+  items: NavItem[]
+  onNavigate: () => void
+}) {
   return (
     <SidebarGroup>
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
@@ -83,7 +100,7 @@ function NavGroup({ label, items }: { label?: string; items: NavItem[] }) {
           {items.map((item) => (
             // `key` tells React which list item is which between renders; use a stable value, not the index.
             <SidebarMenuItem key={item.to}>
-              <NavLink to={item.to} end>
+              <NavLink to={item.to} end onClick={onNavigate}>
                 {/* NavLink passes isActive to its child function, so the current page is highlighted. */}
                 {({ isActive }) => (
                   <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
