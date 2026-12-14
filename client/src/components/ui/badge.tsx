@@ -18,6 +18,10 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // The book flags (components/shared/FlagBadges.tsx); colors are the --flag-* theme variables.
+        signed: "bg-flag-signed text-flag-signed-foreground",
+        firstEdition: "bg-flag-first text-flag-first-foreground",
+        rare: "bg-flag-rare text-flag-rare-foreground",
       },
     },
     defaultVariants: {

@@ -3,11 +3,34 @@
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
 
+/* Headings use Crimson Text (SIL Open Font License, see public/fonts/OFL-CrimsonText.txt), self-hosted so it
+   needs no package. Only the Latin subset of the two weights the app uses is included. */
+@font-face {
+  font-family: 'Crimson Text';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/CrimsonText-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Crimson Text';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/CrimsonText-SemiBold.woff2') format('woff2');
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: 'Crimson Text', Georgia, 'Times New Roman', serif;
   --font-sans: 'Geist Variable', sans-serif;
+  --color-flag-rare-foreground: var(--flag-rare-foreground);
+  --color-flag-rare: var(--flag-rare);
+  --color-flag-first-foreground: var(--flag-first-foreground);
+  --color-flag-first: var(--flag-first);
+  --color-flag-signed-foreground: var(--flag-signed-foreground);
+  --color-flag-signed: var(--flag-signed);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,72 +72,85 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Verso theme: parchment, leather and an oxblood ribbon, drawn from the logo (docs/SPEC.md 12.5). */
+  --background: #faf5e9;
+  --foreground: #2b1d14;
+  --card: #fffbf2;
+  --card-foreground: #2b1d14;
+  --popover: #fffbf2;
+  --popover-foreground: #2b1d14;
+  --primary: #5a3825;
+  --primary-foreground: #faf5e9;
+  --secondary: #ebddb9;
+  --secondary-foreground: #4a2c1a;
+  --muted: #f1e7d0;
+  --muted-foreground: #6e5a48;
+  --accent: #e0cfa3;
+  --accent-foreground: #4a2c1a;
+  --destructive: #b3261e;
+  --border: #dccba3;
+  --input: #9a8259;
+  --ring: #8e2b26;
+  --chart-1: #5a3825;
+  --chart-2: #8e2b26;
+  --chart-3: #b7791f;
+  --chart-4: #6b7a45;
+  --chart-5: #3f6b6b;
+  --flag-signed: #8e2b26;
+  --flag-signed-foreground: #faf5e9;
+  --flag-first: #8a5a12;
+  --flag-first-foreground: #faf5e9;
+  --flag-rare: #3f6b6b;
+  --flag-rare-foreground: #faf5e9;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f1e7d0;
+  --sidebar-foreground: #2b1d14;
+  --sidebar-primary: #5a3825;
+  --sidebar-primary-foreground: #faf5e9;
+  --sidebar-accent: #e0cfa3;
+  --sidebar-accent-foreground: #4a2c1a;
+  --sidebar-border: #dccba3;
+  --sidebar-ring: #8e2b26;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #1b1410;
+  --foreground: #f0e6d0;
+  --card: #241a14;
+  --card-foreground: #f0e6d0;
+  --popover: #241a14;
+  --popover-foreground: #f0e6d0;
+  --primary: #d8bc8e;
+  --primary-foreground: #2b1d14;
+  --secondary: #3a2b20;
+  --secondary-foreground: #f0e6d0;
+  --muted: #2e221a;
+  --muted-foreground: #b5a28a;
+  --accent: #4a3626;
+  --accent-foreground: #f0e6d0;
+  --destructive: #e5645b;
+  --border: #3f3024;
+  --input: #7a6450;
+  --ring: #c4553f;
+  --chart-1: #d8bc8e;
+  --chart-2: #d9776b;
+  --chart-3: #d9a441;
+  --chart-4: #9db06a;
+  --chart-5: #6fa3a3;
+  --flag-signed: #d9776b;
+  --flag-signed-foreground: #2b1d14;
+  --flag-first: #d9a441;
+  --flag-first-foreground: #2b1d14;
+  --flag-rare: #6fa3a3;
+  --flag-rare-foreground: #2b1d14;
+  --sidebar: #17100c;
+  --sidebar-foreground: #f0e6d0;
+  --sidebar-primary: #d8bc8e;
+  --sidebar-primary-foreground: #2b1d14;
+  --sidebar-accent: #3a2b20;
+  --sidebar-accent-foreground: #f0e6d0;
+  --sidebar-border: #3f3024;
+  --sidebar-ring: #c4553f;
 }
 
 @layer base {
