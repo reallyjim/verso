@@ -530,3 +530,6 @@ under it as a list of real links, which is what keyboard and screen-reader users
 `useNavigate` inside an event handler, the right place for navigation that follows a user action.
 - Docs: https://ui.shadcn.com/docs/components/chart, https://recharts.org/en-US/api/BarChart
 - Examples: `client/src/features/summary/components/EraCard.tsx`, `client/src/features/summary/components/ShareBars.tsx`
+
+### A popup with ephemeral state: `ZoomableCover`
+The open/closed flag of the cover popup is plain `useState`, like a private bool field on a view-model: it is not server data and not worth putting in the URL. The popup is the shadcn `Dialog` (Radix), which handles focus trapping, Escape and an accessible title for you; the picture is wrapped in a real `<button>` so keyboard users can open and close it. Docs: [useState](https://react.dev/reference/react/useState). Demonstrated in `client/src/features/books/components/ZoomableCover.tsx`.

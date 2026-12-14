@@ -6,9 +6,9 @@ import { FlagBadges } from '@/components/shared/FlagBadges'
 import { ErrorState, LoadingState } from '@/components/shared/PageStates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { BookCover } from '@/features/books/components/BookCover'
 import { CoverInfo } from '@/features/books/components/CoverInfo'
 import { CoverPhotoControls } from '@/features/books/components/CoverPhotoControls'
+import { ZoomableCover } from '@/features/books/components/ZoomableCover'
 import { useCopy, type Copy } from '@/features/books/hooks/useCopies'
 import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
 import { conditionLabels, formatLabels, readingStatusLabels, roleLabels } from '@/features/books/labels'
@@ -92,7 +92,7 @@ function BookDetail({ copy }: { copy: Copy }) {
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="flex w-40 shrink-0 flex-col gap-2">
           {/* Your own photo, if you added one, is shown instead of the edition's cover. */}
-          <BookCover
+          <ZoomableCover
             coverId={copy.userCoverImageId ?? edition.coverImageId}
             title={edition.title}
             author={edition.hasUnknownAuthor ? null : edition.authors.map((a) => a.name).join(', ')}

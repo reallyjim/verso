@@ -23,8 +23,8 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 | Routing | React Router |
 | Forms | React Hook Form with Zod validation |
 | API client | Generated from the backend's OpenAPI document; never hand-written |
-| Users | Spec for a single owner; keep the door open for multiple libraries |
-| Registration | Invite-only; an admin decides who is invited |
+| Users | One shared library. Every account belongs to it as an Admin, a Member or a Viewer. Keep the door open for multiple libraries |
+| Registration | Invite-only; an admin decides who is invited and with which role |
 | Edition data | Shared catalog; an edition looked up once is reused |
 | Signed flag | Boolean plus an optional free-text context note |
 | Auth transport | HttpOnly cookie, same-origin, anti-forgery token sent as a header |
@@ -46,7 +46,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 ## 3. Scope
 
 ### In v1
-- Authentication, admin-managed invitations, and first-run admin bootstrap
+- Authentication, admin-managed invitations that add people to the library as Admin, Member or Viewer (section 7), and first-run admin bootstrap
 - Add, edit and delete copies; create editions manually
 - ISBN lookup with fallback provider and a shared edition cache
 - Bulk add by handheld barcode scanner, typed ISBNs or a pasted list (section 8.5)
@@ -58,7 +58,8 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Docker Compose deployment
 
 ### Deferred (design must not block these)
-- Multiple libraries per user and sharing between users (roles: owner, editor, viewer)
+- Multiple libraries, and one person belonging to several of them (the role would then be held per library; section 5.1)
+- Per-person reading status, rating and notes (section 5.4)
 - Per-library overrides of shared edition data
 - External sign-in (Google, Microsoft, OIDC)
 - Postgres row-level security
@@ -101,7 +102,8 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 
 **Library** (aggregate root)
 - `LibraryId`, `Name`, `OwnerUserId`, `CreatedAt`
-- v1 creates exactly one library per user on account creation. All user-facing data hangs off a library.
+- v1 has exactly **one Library**, created together with the first admin at bootstrap (`OwnerUserId` is that admin). Every account created later joins this library through an invitation; no one gets a personal library. All user-facing data hangs off a library.
+- `LibraryMembership`: `LibraryId`, `UserId` (a user has exactly one membership in v1), `JoinedAt`. The current library for a request is found through the signed-in user's membership, so adding libraries later means allowing more memberships, not rewriting every query. In v1 the user's role (section 7) applies to this one library; when more libraries arrive the role should move onto the membership (section 20).
 
 **Edition** (aggregate root, shared catalog, not library-scoped)
 - `EditionId`
@@ -131,7 +133,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `CreatedAt`, `UpdatedAt`, concurrency token (Postgres `xmin`)
 
 **Invitation** (aggregate root)
-- `InvitationId`, `Email`, `TokenHash`, `Role`, `InvitedByUserId`, `ExpiresAt`, `AcceptedAt` (nullable), `RevokedAt` (nullable)
+- `InvitationId`, `LibraryId` (the inviter's library), `Email`, `TokenHash`, `Role` (Admin, Member or Viewer), `InvitedByUserId`, `ExpiresAt`, `AcceptedAt` (nullable), `RevokedAt` (nullable)
 
 ### 5.2 Supporting entities and value objects
 - `Person` (shared): `PersonId`, `Name`, `SortName` ("Tolkien, J. R. R."), `ProviderKey` (nullable). Deduplicated by normalized name plus provider key when available.
@@ -146,9 +148,12 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `PersonalRating` is between 1 and 5.
 - `Isbn13` is unique across Editions. A second Copy of the same Edition is allowed. The UI warns "You already own this edition" and lets the user continue.
 - A Copy always belongs to exactly one Library; an Edition belongs to none.
+- Every user has exactly one role (`Admin`, `Member` or `Viewer`) and, in v1, exactly one library membership. There is always at least one active `Admin`.
 
-### 5.4 Shared edition editing (v1 caveat)
+### 5.4 Shared editing and shared "personal" fields (v1 caveats)
 Because the catalog is shared and v1 has one library, editing a looked-up edition's title, publisher and similar fields edits the shared record directly. This is acceptable while there is a single library. When a second library is introduced, edits must become per-library overrides, or edition edits must be restricted to admins. The `Source`/`FetchedAt` fields exist to make that migration straightforward. Do not add override logic now.
+
+Everyone in the library works on the same copies. Admins and Members can edit editions and copies, and every change is visible to everyone in the library; Viewers cannot edit. `ReadingStatus`, `PersonalRating` and `PersonalNotes` live on the `Copy`, so with several members they hold **one value per copy, shared by all members**, not one per person. Per-person values would need a separate table keyed by user and copy; that is deferred (section 20). Do not add it now.
 
 ## 6. Persistence (PostgreSQL)
 
@@ -160,7 +165,7 @@ Because the catalog is shared and v1 has one library, editing a looked-up editio
 - Tables owned by a library carry `library_id` and are indexed on it: `copies`, `tags`, and the copy-to-tag join.
 - Required indexes: unique on `editions.isbn13` (partial, where not null); `copies(library_id, edition_id)`; `copies(library_id, reading_status)`.
 - Search: a generated `tsvector` column on `editions` (title, subtitle, author names, publisher) with a GIN index, plus `pg_trgm` GIN indexes on title and author name for fuzzy and prefix matching. The extension is enabled in a migration.
-- Multi-library readiness: every query against library-owned data goes through a repository or query service that requires a `LibraryId`. EF Core global query filters on `Copy` and `Tag` apply the current library, resolved per request from the signed-in user. Row-level security is deferred but must not be made impossible.
+- Multi-library readiness: every query against library-owned data goes through a repository or query service that requires a `LibraryId`. EF Core global query filters on `Copy` and `Tag` apply the current library, resolved per request from the signed-in user's `LibraryMembership`. Row-level security is deferred but must not be made impossible.
 
 ## 7. Authentication and Authorization
 
@@ -170,11 +175,22 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - Auth cookie: `HttpOnly`, `Secure` (when HTTPS), `SameSite=Lax` or stricter, sliding expiration with a sensible absolute limit.
 - API endpoints return **401** (unauthenticated) and **403** (forbidden) as status codes. They never redirect to a login page. The SPA reacts to 401 by routing to `/login`.
 - **Anti-forgery:** the API issues a readable anti-forgery token cookie and requires its value in a request header (e.g. `X-XSRF-TOKEN`) on every state-changing request (POST, PUT, PATCH, DELETE). The generated or shared API client attaches the header automatically in one place.
-- Roles: `Admin` and `Member`.
+- **Roles.** Each user has one role. In v1 it applies to the one library they belong to. Everyone in the library sees the same books.
+
+  | Role | Can do |
+  |---|---|
+  | `Viewer` | Read only: browse, search, filter and sort, open copy and edition details, and see the Summary page. Cannot change anything (no adding, editing or deleting of copies, editions or tags, no ISBN lookup, no bulk add, no cover upload or refresh) and **cannot export**. No admin pages. |
+  | `Member` | Everything a Viewer can do, plus add, edit and delete copies, editions and tags, look up ISBNs, bulk add, upload or refresh covers, and export. No admin pages. |
+  | `Admin` | Everything a Member can do, plus the admin pages (users and invitations). |
+
+  ISBN lookup counts as a change: it saves the edition to the shared catalog and calls outside services, so Viewers cannot use it.
+- **Enforcement is in the API.** Two authorization policies: `CanEdit` (Member or Admin) and `CanAdmin` (Admin). Every endpoint that changes data, `POST /api/lookup/isbn` and `GET /api/export` require `CanEdit`; every `/api/admin` endpoint requires `CanAdmin`; other read endpoints (including the Summary) need only a signed-in user. A Viewer's attempt to change anything, or to export, returns **403**. The SPA hides or disables edit controls for Viewers (section 12.4) as a courtesy, never as the protection.
+- `GET /api/auth/me` returns the user's role so the SPA can adjust the UI.
+- A role change or a disabled account takes effect on the user's **next request**: validate the Identity security stamp (or read the role from the database) on each request, and never rely on a role stored only in the cookie.
 - **Registration is closed.** There is no public sign-up endpoint.
 - **First-run bootstrap:** if no users exist at startup, create an Admin from `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. Require a password change at first login. Ignore these variables once any user exists.
-- **Invitations:** an admin enters an email address and role. The system creates an `Invitation` with a single-use, expiring token (default 7 days; only the hash is stored). The admin page shows a copyable invite link (`{APP_BASE_URL}/accept-invite?token=...`). Sending email is out of scope for v1, but the design should allow an `IEmailSender` to be added. The invitee opens the link, sets a password, and gets an account and a personal Library.
-- Admin capabilities: list users, list and revoke pending invitations, disable or enable a user. Admins cannot delete or demote the last remaining admin.
+- **Invitations:** an admin enters an email address and chooses a role (`Admin`, `Member` or `Viewer`). The system creates an `Invitation`, for the admin's library, with a single-use, expiring token (default 7 days; only the hash is stored). The admin page shows a copyable invite link (`{APP_BASE_URL}/accept-invite?token=...`). Sending email is out of scope for v1, but the design should allow an `IEmailSender` to be added. The invitee opens the link, sets a password, and gets an account in that library with the chosen role. No personal library is created.
+- Admin capabilities: list users, change a user's role, list and revoke pending invitations, disable or enable a user. Admins cannot delete, disable or demote the last remaining admin.
 - All API endpoints except login, accept-invite (and its token check) and `/healthz` require authentication. Admin endpoints require the `Admin` role.
 
 ## 8. ISBN Lookup
@@ -319,6 +335,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 - A user can upload their own photo for a Copy (for example, the signed page). It is validated and stored the same way and linked through `UserCoverImageId`. It takes priority over the edition cover for that copy.
 - The placeholder is a `CoverPlaceholder` component in `components/shared`. It draws the title and author on a colour derived from a hash of the title (theme-aware, correct book aspect ratio). Nothing is stored for it.
 - The copy detail page shows a caption "Cover: {source}" and a "Cover from another edition" badge when the source is `OtherEdition`. Library cards show only a small icon for that case.
+- On the copy detail page, selecting a real cover opens it in a popup sized to fit the window (up to full height, not scaled up); selecting the large cover, pressing Escape or clicking outside closes it. The generated placeholder is not clickable.
 
 ### 10.7 Storage interface
 
@@ -348,8 +365,10 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
-| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
+
+**Permissions.** Other `GET` endpoints, including the Summary and `/api/auth/me`, need any signed-in role. `POST`, `PUT` and `DELETE` on copies, editions and covers, `POST /api/lookup/isbn` and `GET /api/export` need Member or Admin (Viewers get 403). Everything under `/api/admin` needs Admin (Members and Viewers get 403). See section 7.
 
 ## 12. Frontend
 
@@ -411,11 +430,11 @@ client/
 | `/books/:copyId/edit` | Edit: signed checkbox reveals the context note; tag editor; cover upload, cover note with "Refresh cover" |
 | `/summary` | Summary: oldest and newest editions, most popular authors, books by era, format mix, signed books (section 12.6) |
 | `/export` | Choose JSON or CSV; optionally export the current filter results |
-| `/admin/users` | List, disable and enable users |
-| `/admin/invitations` | Create, copy and revoke invitations |
+| `/admin/users` | List users, change a user's role, disable and enable users |
+| `/admin/invitations` | Create (choosing Admin, Member or Viewer), copy and revoke invitations |
 | `*` | Not found |
 
-Unauthenticated users are redirected to `/login` and returned to their original page after sign-in. Admin routes are hidden from non-admins and also enforced by the API. The API serves `index.html` for unknown non-API paths so deep links and reloads work.
+Unauthenticated users are redirected to `/login` and returned to their original page after sign-in. Admin routes are hidden from non-admins and also enforced by the API. For Viewers the SPA also hides every control that changes data (Add book, Bulk add, Edit, Delete, cover upload, Refresh cover, Find missing covers) and the Export link, and redirects `/books/new`, `/books/bulk`, `/books/:copyId/edit` and `/export` to the library with a toast; the API enforces the same rules with 403. The API serves `index.html` for unknown non-API paths so deep links and reloads work.
 
 Destructive actions (delete copy, revoke invitation, disable user) require a confirmation dialog. Success and error feedback appears as toasts. Forms show field-level validation messages.
 
@@ -519,15 +538,17 @@ Secrets are never logged and never committed. The app fails fast at startup with
 - *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs. That includes cover downloads: tests cover a redirect to a disallowed host, an oversized body, a non-image response, and a private-address URL.
 - *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies. This includes `/api/summary`.
 - *Summary tests:* with seeded data, verify each aggregate: oldest and newest ordering and tie-breaking, editions with no year excluded, two copies of one edition listed once, author ranking counting only Role = Author, the pre-1900 bucket, empty decades between the first and last as zero, format counts, and signed count and recent list.
+- *Authorization tests:* for each role (Viewer, Member, Admin), every endpoint returns the expected status. Viewers get 403 on every change, on ISBN lookup and on the export, and succeed on other reads. Members get 403 on `/api/admin/*`. A role change or a disabled account takes effect on the user's next request. The last remaining admin cannot be demoted or disabled.
+
 
 **Frontend**
-- *Component and hook tests* (Vitest, React Testing Library, MSW): library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, the Summary page's loading, empty and per-card error states, 401 handling.
+- *Component and hook tests* (Vitest, React Testing Library, MSW): edit controls hidden for Viewers and shown for Members, admin pages hidden from Members, library list states (loading, empty, error, results), filters driving URL and query, book form validation and signed-notes behavior, bulk-add progress, the cover placeholder, the "Cover from another edition" badge, cover polling that stops once the status leaves `Pending`, the Summary page's loading, empty and per-card error states, 401 handling.
 - *End-to-end tests* (Playwright, against the Compose stack with seeded data): login, accept invite, add by ISBN (provider stubbed), manual add, edit with signed note, search and filter, delete, export, the Summary page on seeded data (clicking an era bar opens the library filtered to that decade), and a scan session driven by simulated scanner keystrokes (digits typed in quick succession, then Enter). Unit tests cover `normalizeScan` (13, 18 and 10-character inputs, hyphens, bad check digits, non-book barcodes).
 
 ## 18. Acceptance Criteria (v1)
 
 1. On a fresh `docker compose up`, the app starts, migrates the database, creates the admin from environment variables, and serves the SPA at the root URL.
-2. The admin can log in, create an invitation, and a second account can be created only via that link; an expired, revoked or reused link is rejected.
+2. The admin can log in, create an invitation with a chosen role, and a second account can be created only via that link; an expired, revoked or reused link is rejected.
 3. Entering a valid ISBN returns a prefilled preview (title, authors, publisher, year, pages, description) in under 5 seconds when a provider has it, with the cover appearing in the preview shortly afterwards (section 10.3), and the user can save it as a copy.
 4. When both providers fail, the user can still add the book manually.
 5. Looking up an ISBN already in the catalog makes no external calls.
@@ -559,6 +580,11 @@ Secrets are never logged and never committed. The app fails fast at startup with
 31. Editions with no publication year are excluded from the oldest, newest and era sections, and those sections say "Based on N of M".
 32. Clicking an author, an era bar, a format segment or "View all signed" opens the library list with the matching filter applied, and the count there matches the figure on the Summary page.
 33. After adding, editing or deleting a copy, the Summary page shows the new figures without a manual reload. An empty library shows an empty state with a link to add a book.
+34. A person invited as a Member or a Viewer signs in and sees the same books as the admin. No separate library is created for them.
+35. A Viewer can browse, search, open details and see the Summary, but every control that changes data, and the Export link, is hidden or disabled, and direct API calls that change data, look up an ISBN or export return 403.
+36. A Member can add, edit and delete books and look up ISBNs, but sees no admin pages and gets 403 on admin endpoints.
+37. An admin can choose Admin, Member or Viewer when inviting and can change a user's role later. The change applies on that user's next request, without signing in again.
+38. The last remaining admin cannot be demoted, disabled or deleted.
 
 ## 19. Learning Notes for the Developer (new to React)
 
@@ -604,3 +630,5 @@ You already know several languages, so the goal is the React mental model, not t
 - Once the library is loaded, measure how many of your books each cover source finds, and decide whether a paid source (for example ISBNdb) is worth adding later (section 10.2).
 - Summary page era: it uses the edition's publication year (the printing). Showing the era of the *work* would need the original publication year from Open Library's work record, stored on the edition (section 12.6).
 - More Summary cards if wanted: books added over time, and a data-completeness list (no location, tags or cover).
+- Roles apply to the one library a user belongs to. When multiple libraries arrive, move the role onto `LibraryMembership` so one person can be an Admin in one library and a Viewer in another (section 5.1).
+- Reading status, rating and notes are one value per copy, shared by everyone in the library. Per-person values need a table keyed by user and copy (section 5.4).
