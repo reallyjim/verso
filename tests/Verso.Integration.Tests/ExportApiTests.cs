@@ -89,7 +89,7 @@ public class ExportApiTests(PostgresDatabase database) : ApiTestBase(database)
         // Every field of the copy and of its edition, and nothing else (versions are for editing only).
         Assert.Equal(
             ["acquisitionSource", "condition", "createdAt", "dateAcquired", "edition", "id", "isFirstEdition", "isRareCollectible",
-             "isSigned", "location", "personalNotes", "personalRating", "purchasePrice", "readingStatus", "signedNotes", "tags",
+             "isSigned", "location", "personalNotes", "personalRating", "purchasePrice", "readingStatus", "signatureImageId", "signedNotes", "tags",
              "updatedAt", "userCoverImageId"],
             Names(copy));
         var edition = copy.GetProperty("edition");

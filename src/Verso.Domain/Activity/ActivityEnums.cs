@@ -12,6 +12,8 @@ public enum ActivityAction
     CopyDeletedForever,
     CopyPhotoSet,
     CopyPhotoRemoved,
+    CopySignatureImageSet,
+    CopySignatureImageRemoved,
     CopiesAddedInBulk,
     TrashEmptied,
     TrashPurged,

@@ -19,7 +19,7 @@ public class ExportCsvTests
             "Desert planet.", BookFormat.MassMarketPaperback, ["Science fiction", "Ecology"], EditionSource.OpenLibrary,
             "/books/OL1M", At, null, At, At),
         CopyCondition.Good, "Study", false, null, true, false, tags ?? [], new DateOnly(2020, 3, 1), price, null,
-        ReadingStatus.Reading, 4, notes, null, At, At);
+        ReadingStatus.Reading, 4, notes, null, null, At, At);
 
     private static (string Text, List<List<string>> Rows) Write(params ExportedCopy[] copies)
     {

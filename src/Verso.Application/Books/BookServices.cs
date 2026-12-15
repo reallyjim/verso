@@ -184,7 +184,7 @@ internal static class BookMapping
         c.Id, c.Version, edition.ToDto(), c.Condition, c.Location, c.IsSigned, c.SignedNotes, c.IsFirstEdition,
         c.IsRareCollectible, tagNames.Order(StringComparer.OrdinalIgnoreCase).ToList(), c.DateAcquired,
         c.PurchasePrice is { } price ? new MoneyDto(price.Amount, price.Currency) : null,
-        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.UserCoverImageId, c.CreatedAt, c.UpdatedAt);
+        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.UserCoverImageId, c.SignatureImageId, c.CreatedAt, c.UpdatedAt);
 
     public static CopyDetails ToDetails(this CopyInput input) => new()
     {

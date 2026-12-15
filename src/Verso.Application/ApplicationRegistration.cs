@@ -63,6 +63,8 @@ public static class ApplicationRegistration
         services.AddScoped<GetCover>();
         services.AddScoped<SetCopyCover>();
         services.AddScoped<RemoveCopyCover>();
+        services.AddScoped<SetCopySignatureImage>();
+        services.AddScoped<RemoveCopySignatureImage>();
         services.AddScoped<CoverResolver>();
         services.AddScoped<ResolveEditionCover>();
         services.AddScoped<RefreshEditionCover>();

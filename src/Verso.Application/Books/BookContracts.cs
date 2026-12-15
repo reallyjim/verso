@@ -51,6 +51,7 @@ public sealed record CopyDto(
     int? PersonalRating,
     string? PersonalNotes,
     Guid? UserCoverImageId,
+    Guid? SignatureImageId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 

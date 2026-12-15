@@ -632,6 +632,10 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("reading_status");
 
+                    b.Property<Guid?>("SignatureImageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signature_image_id");
+
                     b.Property<string>("SignedNotes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

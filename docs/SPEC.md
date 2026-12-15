@@ -133,6 +133,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - `ReadingStatus` (Unread, Reading, Read, DidNotFinish), `PersonalRating` (1–5, nullable)
 - `PersonalNotes` (text)
 - `UserCoverImageId` (nullable; user photo overrides the edition cover when set)
+- `SignatureImageId` (nullable; an optional picture of the signature page, only while `IsSigned` is true; section 10.6)
 - `DeletedAt` (nullable), `DeletedByUserId` (nullable): set while the copy is in the Trash (section 12.8)
 - `CreatedAt`, `UpdatedAt`, concurrency token (Postgres `xmin`)
 
@@ -148,6 +149,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 
 ### 5.3 Invariants
 - `Copy.SignedNotes` must be cleared when `IsSigned` is false.
+- `Copy.SignatureImageId` can only be set while `IsSigned` is true. Marking a copy as not signed while it has a signature image is refused (400 on `isSigned`: remove the image first), so a checkbox never silently deletes a file.
 - Title is required on every `Edition`; at least one author is required unless the edition is marked as having an unknown author.
 - `PublicationYear` must be between 1000 and the current year + 2.
 - `PersonalRating` is between 1 and 5.
@@ -339,7 +341,9 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 
 ### 10.6 User photos and the placeholder
 
-- A user can upload their own photo for a Copy (for example, the signed page). It is validated and stored the same way and linked through `UserCoverImageId`. It takes priority over the edition cover for that copy.
+- A user can upload their own photo for a Copy. It is validated and stored the same way and linked through `UserCoverImageId`. It takes priority over the edition cover for that copy.
+- **Signature image.** A copy marked as signed can also have an optional picture of its signature page (`SignatureImageId`). It is uploaded, validated (by content, type and size, at most 5 MB), re-encoded and stored exactly like a user photo, and served from `/api/covers/{id}`. It is separate from the cover: it never replaces the cover and does not appear on library cards, the Summary or Needs attention. Uploading again replaces it and deletes the old file; removing it deletes the file. A copy that is not signed cannot have one (400 on `isSigned`). The image goes with the copy: it stays while the copy is in the Trash and is deleted when the copy is deleted forever or purged (section 12.8). It is included in the export as `signatureImageId` (JSON) and "Signature image ID" (CSV).
+- On the copy detail page, a signed copy has a "Signature" section with the signed notes and the picture, if any (alt text "Signature page of {title}"); selecting the picture opens it full size, like the cover. Members and Admins see Add, Replace and Remove controls there; Viewers only see the picture. A signed copy without notes or a picture shows the section to editors only.
 - The placeholder is a `CoverPlaceholder` component in `components/shared`. It draws the title and author on a colour derived from a hash of the title (theme-aware, correct book aspect ratio). Nothing is stored for it.
 - The copy detail page shows a caption "Cover: {source}" and a "Cover from another edition" badge when the source is `OtherEdition`. Library cards show only a small icon for that case.
 - On the copy detail page, selecting a real cover opens it in a popup sized to fit the window (up to full height, not scaled up); selecting the large cover, pressing Escape or clicking outside closes it. The generated placeholder is not clickable.
@@ -372,7 +376,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Attention | `GET /api/attention` (count per check), `GET /api/attention/{check}` (paged items; `check` is a key from section 12.7); both take the library list's filters, and the second takes a sort (section 12.7) |
 | Trash | `GET /api/trash` (paged), `POST /api/trash/{copyId}/restore`, `DELETE /api/trash/{copyId}` (delete forever), `POST /api/trash/empty` |
 | Tags | `GET /api/tags` |
-| Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
+| Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/copies/{id}/signature-image` (multipart `file`; 400 for a book that is not signed or a file that is not a picture), `DELETE /api/copies/{id}/signature-image`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
 | Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name, member count and book count, the Trash included), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/libraries/{id}` (body: `{ name }`; renames; 400 for a blank, over-long or taken name, 404 for an unknown library; returns the library with its counts), `DELETE /api/admin/libraries/{id}` (204; 409 if the library still has users or books; 404 for an unknown library), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
@@ -536,7 +540,7 @@ A page at `/attention`, for Members and Admins (Viewers get 403 and no link), th
 - **Undo.** The "deleted" toast has an Undo button for 10 seconds that restores the copy.
 - **Trash page** (`/trash`; Members and Admins). Lists trashed copies newest first, paged: title, first author, who deleted it, when, and the days left before automatic removal. Actions: **Restore**, **Delete forever** (confirmation dialog) and **Empty trash** (confirmation dialog). Viewers get 403 and no link.
 - **Restore** clears `DeletedAt`; the copy returns exactly as it was. Restoring a copy that has already been restored or purged returns 404 and the page refreshes with a toast.
-- **Delete forever** (by hand or automatically) removes the copy, its tag links and its user photo file through `ICoverStorage`. The edition and its shared cover stay.
+- **Delete forever** (by hand or automatically) removes the copy, its tag links and its user photo and signature image files through `ICoverStorage`. The edition and its shared cover stay.
 - **Automatic purge.** A background service runs daily and permanently deletes copies trashed more than `TRASH_RETENTION_DAYS` ago (default 30; section 14).
 - Both restoring and purging are recorded in the activity log (section 12.9).
 
@@ -550,7 +554,7 @@ A record of changes so an Admin can see who did what and when. Visible to **Admi
 | Copies | added, edited (the changed field names, with old and new values for short fields), moved to Trash, restored, deleted forever (by hand; emptying the Trash is one entry with the count) |
 | Bulk add | one entry per saved batch with the number of copies created, not one entry per copy |
 | Editions | created manually, edited, cover refreshed |
-| Photos | a copy's own photo uploaded or removed |
+| Photos | a copy's own photo uploaded or removed; a copy's signature image added, replaced or removed |
 | Automatic purge | one summary entry per run ("Purged 3 copies from the Trash") |
 | Export | who exported, the format and the number of rows |
 | Users, invitations and libraries | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap; library created, renamed (old and new name in the details; saving the same name writes nothing) or deleted (recorded in the admin's own library); user moved to another library |
@@ -685,6 +689,7 @@ Secrets are never logged and never committed. The app fails fast at startup with
 42. The activity log is visible to Admins only. It records who and when for copy changes, bulk adds (one entry per batch), edition changes, exports, trash restores and purges, and user and invitation actions, and each entry is written in the same transaction as its change. Automatic actions (purge, retention, bootstrap) appear as System.
 43. Activity entries never contain passwords, invitation tokens or the text of long fields, no endpoint can edit or delete an entry, and entries older than `ACTIVITY_RETENTION_DAYS` are removed automatically.
 44. On the Needs attention page, the check toggles and the search, author, tag, location and signed filters narrow every card and its count together, and sorting by title, author, publication year or date added reorders the rows. The filters and sort are kept in the URL, so a reload shows the same view. A card with no matches reads "No matches", not "Nothing to fix".
+45. A signed book can have an optional picture of its signature page. Members and Admins add, replace and remove it on the book's page, and everyone in the library, Viewers included, can see it and open it full size. A book that is not signed cannot have one, and cannot be marked not signed until the picture is removed. The picture is separate from the cover, stays with the book in the Trash, is deleted when the book is deleted forever, and is part of the export.
 
 ## 19. Learning Notes for the Developer (new to React)
 

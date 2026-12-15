@@ -107,7 +107,7 @@ public sealed class Purge(
         await RecordAsync(doomed, kind, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         // After the database commit: a failed file delete leaves an orphan file, never a copy without its photo.
-        foreach (var photo in doomed.Select(c => c.UserCoverImageId).OfType<Guid>())
+        foreach (var photo in doomed.SelectMany(c => new[] { c.UserCoverImageId, c.SignatureImageId }).OfType<Guid>())
         {
             await covers.DeleteAsync(photo, CancellationToken.None);
         }

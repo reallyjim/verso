@@ -51,6 +51,7 @@ public static class ExportCsv
         ("Updated", c => Timestamp(c.UpdatedAt)),
         ("Copy ID", c => c.Id.ToString()),
         ("Copy cover ID", c => c.UserCoverImageId?.ToString()),
+        ("Signature image ID", c => c.SignatureImageId?.ToString()),
         ("Edition ID", c => c.Edition.Id.ToString()),
         ("Edition cover ID", c => c.Edition.CoverImageId?.ToString()),
         ("Edition source", c => c.Edition.Source.ToString()),

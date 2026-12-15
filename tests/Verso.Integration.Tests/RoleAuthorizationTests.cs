@@ -26,6 +26,8 @@ public class RoleAuthorizationTests(PostgresDatabase database) : ApiTestBase(dat
         { "DELETE", $"/api/copies/{Id}" },
         { "POST", $"/api/copies/{Id}/cover" },
         { "DELETE", $"/api/copies/{Id}/cover" },
+        { "POST", $"/api/copies/{Id}/signature-image" },
+        { "DELETE", $"/api/copies/{Id}/signature-image" },
         { "POST", "/api/editions" },
         { "PUT", $"/api/editions/{Id}" },
         { "POST", $"/api/editions/{Id}/cover/refresh" },
@@ -55,7 +57,7 @@ public class RoleAuthorizationTests(PostgresDatabase database) : ApiTestBase(dat
     {
         // The cover upload only matches a form request (anything else is 415 before authorization runs).
         HttpContent? content = method == "GET" ? null
-            : method == "POST" && path.EndsWith("/cover", StringComparison.Ordinal)
+            : method == "POST" && (path.EndsWith("/cover", StringComparison.Ordinal) || path.EndsWith("/signature-image", StringComparison.Ordinal))
                 ? new MultipartFormDataContent { { new ByteArrayContent([1, 2, 3]), "file", "cover.jpg" } }
                 : JsonContent.Create(new { });
         return client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = content });

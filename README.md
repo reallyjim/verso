@@ -83,7 +83,9 @@ the archive.org servers it redirects to, Google Books, LibraryThing; at most 3 r
 or local address), and checked by decoding them.
 
 On a book's page you can add your own photo of your copy, for example the signed title page; it is shown
-instead of the cover. Every picture is decoded and saved again as a plain JPEG (at most 1200 pixels on its
+instead of the cover. A book marked as signed can also have a picture of its signature page, shown in the
+book's Signature section (it does not replace the cover, and the book cannot be marked not signed until you
+remove it). Every picture is decoded and saved again as a plain JPEG (at most 1200 pixels on its
 longer side), which drops metadata such as a phone's GPS position; uploads must be JPEG, PNG or WebP, at
 most 5 MB and at least 100 pixels on each side. Files live in `COVERS_PATH` (the `covers` volume in Docker
 Compose) under opaque IDs, and are served at `/api/covers/{id}` to signed-in users. Image handling uses

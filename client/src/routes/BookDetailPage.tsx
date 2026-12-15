@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CoverInfo } from '@/features/books/components/CoverInfo'
 import { CoverPhotoControls } from '@/features/books/components/CoverPhotoControls'
+import { SignatureSection } from '@/features/books/components/SignatureSection'
 import { ZoomableCover } from '@/features/books/components/ZoomableCover'
 import { useCopy, type Copy } from '@/features/books/hooks/useCopies'
 import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
@@ -178,14 +179,7 @@ function BookDetail({ copy }: { copy: Copy }) {
         </div>
       </div>
 
-      {copy.isSigned && copy.signedNotes && (
-        <section aria-labelledby="signed-heading">
-          <h2 id="signed-heading" className="font-heading font-semibold">
-            Signature
-          </h2>
-          <p className="whitespace-pre-line italic">{copy.signedNotes}</p>
-        </section>
-      )}
+      <SignatureSection copy={copy} />
 
       <div className="grid gap-6 md:grid-cols-2">
         <FactList title="Book" facts={bookFacts} />

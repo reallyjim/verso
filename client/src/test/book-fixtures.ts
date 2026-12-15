@@ -42,6 +42,7 @@ export const hobbit: Copy = {
   personalRating: 5,
   personalNotes: null,
   userCoverImageId: null,
+  signatureImageId: null,
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
 }

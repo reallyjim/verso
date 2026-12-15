@@ -220,6 +220,28 @@ public class ActivityApiTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task Signature_image_uploads_replacements_and_removals_are_recorded()
+    {
+        var admin = await AdminClientAsync();
+        var created = await BookApiTests.CreateAsync(admin, BookApiTests.NewBook(isSigned: true, signedNotes: "To Jim"));
+        var id = created.GetProperty("id").GetString()!;
+        foreach (var _ in new[] { 1, 2 })
+        {
+            var file = new ByteArrayContent(Covers.TestImages.Make(200, 300));
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/copies/{id}/signature-image", new MultipartFormDataContent { { file, "file", "s.jpg" } })).StatusCode);
+        }
+
+        await admin.DeleteAsync($"/api/copies/{id}/signature-image");
+
+        var entries = await EntriesAsync(admin, $"&entityId={id}");
+        Assert.Equal(Sorted("CopyAdded", "CopySignatureImageRemoved", "CopySignatureImageSet", "CopySignatureImageSet"), Actions(entries));
+        Assert.Equal(
+            ["Added the signature image of copy 'The Hobbit'", "Replaced the signature image of copy 'The Hobbit'"],
+            entries.Where(e => e.GetProperty("action").GetString() == "CopySignatureImageSet").Select(e => e.GetProperty("summary").GetString()!).Order().ToArray());
+    }
+
+    [Fact]
     public async Task Emptying_the_trash_writes_one_entry_with_the_count()
     {
         var admin = await AdminClientAsync();

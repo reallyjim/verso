@@ -33,6 +33,12 @@ public static class CoverEndpoints
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxUploadRequestBytes));
         group.MapDelete("/{id:guid}/cover", RemoveCopyCover).WithName("RemoveCopyCover").RequireAuthorization(Policies.CanEdit);
+        // The signature page of a signed book (docs/SPEC.md 10.6): same upload rules, but 400 for a book that is not signed.
+        group.MapPost("/{id:guid}/signature-image", SetCopySignatureImage).WithName("SetCopySignatureImage").RequireAuthorization(Policies.CanEdit)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(MaxUploadRequestBytes));
+        group.MapDelete("/{id:guid}/signature-image", RemoveCopySignatureImage).WithName("RemoveCopySignatureImage").RequireAuthorization(Policies.CanEdit);
     }
 
     /// <summary>
@@ -62,6 +68,21 @@ public static class CoverEndpoints
 
         return TypedResults.Ok(await setCopyCover.HandleAsync(id, data, cancellationToken));
     }
+
+    private static async Task<Ok<CopyDto>> SetCopySignatureImage(
+        Guid id, IFormFile file, SetCopySignatureImage setImage, CancellationToken cancellationToken)
+    {
+        var data = new byte[Math.Min(file.Length, CoverLimits.MaxBytes + 1)];
+        await using (var stream = file.OpenReadStream())
+        {
+            await stream.ReadAtLeastAsync(data, data.Length, throwOnEndOfStream: false, cancellationToken);
+        }
+
+        return TypedResults.Ok(await setImage.HandleAsync(id, data, cancellationToken));
+    }
+
+    private static async Task<Ok<CopyDto>> RemoveCopySignatureImage(Guid id, RemoveCopySignatureImage removeImage, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await removeImage.HandleAsync(id, cancellationToken));
 
     private static async Task<Ok<CopyDto>> RemoveCopyCover(Guid id, RemoveCopyCover removeCopyCover, CancellationToken cancellationToken) =>
         TypedResults.Ok(await removeCopyCover.HandleAsync(id, cancellationToken));

@@ -123,4 +123,36 @@ public class CopyTests
         Assert.Null(copy.DeletedAt);
         Assert.Null(copy.DeletedByUserId);
     }
+
+    [Fact]
+    public void Only_a_signed_copy_can_have_a_signature_image()
+    {
+        var unsigned = Create();
+        var signed = Create(new CopyDetails { IsSigned = true });
+        var image = Guid.NewGuid();
+
+        Assert.Throws<DomainRuleException>(() => unsigned.SetSignatureImage(image, TestData.Now));
+        signed.SetSignatureImage(image, TestData.Now);
+
+        Assert.Null(unsigned.SignatureImageId);
+        Assert.Equal(image, signed.SignatureImageId);
+        signed.SetSignatureImage(null, TestData.Now);
+        Assert.Null(signed.SignatureImageId);
+    }
+
+    [Fact]
+    public void A_copy_cannot_be_marked_not_signed_while_it_has_a_signature_image()
+    {
+        var copy = Create(new CopyDetails { IsSigned = true, SignedNotes = "To Jim" });
+        var image = Guid.NewGuid();
+        copy.SetSignatureImage(image, TestData.Now);
+
+        var error = Assert.Throws<DomainRuleException>(() => copy.Update(new CopyDetails { IsSigned = false }, TestData.Now));
+
+        Assert.Equal("isSigned", error.Field);
+        Assert.True(copy.IsSigned);
+        Assert.Equal("To Jim", copy.SignedNotes);
+        copy.Update(new CopyDetails { IsSigned = true, SignedNotes = "To Jim" }, TestData.Now); // still fine while signed
+        Assert.Equal(image, copy.SignatureImageId);
+    }
 }

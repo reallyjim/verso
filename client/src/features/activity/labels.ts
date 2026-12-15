@@ -12,6 +12,8 @@ export const actionLabels: Record<ActivityAction, string> = {
   CopyDeletedForever: 'Deleted forever',
   CopyPhotoSet: 'Photo uploaded',
   CopyPhotoRemoved: 'Photo removed',
+  CopySignatureImageSet: 'Signature image added',
+  CopySignatureImageRemoved: 'Signature image removed',
   CopiesAddedInBulk: 'Bulk add',
   TrashEmptied: 'Trash emptied',
   TrashPurged: 'Trash purged',

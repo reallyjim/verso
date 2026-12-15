@@ -59,6 +59,9 @@ public sealed class Copy
     /// <summary>The user's own photo; shown instead of the edition cover when set.</summary>
     public Guid? UserCoverImageId { get; private set; }
 
+    /// <summary>An optional picture of the signature page. Only a signed copy can have one (docs/SPEC.md 10.6).</summary>
+    public Guid? SignatureImageId { get; private set; }
+
     /// <summary>When the copy was moved to the Trash; null for a copy in the library (docs/SPEC.md 12.8).</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
@@ -102,6 +105,12 @@ public sealed class Copy
         if (details.PersonalRating is { } rating && rating is < 1 or > 5)
         {
             throw new DomainRuleException("personalRating", "The rating must be between 1 and 5.");
+        }
+
+        // The picture would have nothing to belong to; the owner removes it first, so a file is never dropped by a checkbox.
+        if (!details.IsSigned && SignatureImageId is not null)
+        {
+            throw new DomainRuleException("isSigned", "Remove the signature image before marking this book as not signed.");
         }
 
         Condition = details.Condition;
@@ -167,6 +176,27 @@ public sealed class Copy
 
         DeletedAt = null;
         DeletedByUserId = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Throws if the copy is not signed. Lets a caller refuse before it stores a file.</summary>
+    public void EnsureCanHaveSignatureImage()
+    {
+        if (!IsSigned)
+        {
+            throw new DomainRuleException("isSigned", "Only a signed book can have a signature image.");
+        }
+    }
+
+    /// <summary>Sets or (with null) clears the signature image. Setting one needs <see cref="IsSigned"/>.</summary>
+    public void SetSignatureImage(Guid? imageId, DateTimeOffset now)
+    {
+        if (imageId is not null)
+        {
+            EnsureCanHaveSignatureImage();
+        }
+
+        SignatureImageId = imageId;
         UpdatedAt = now;
     }
 

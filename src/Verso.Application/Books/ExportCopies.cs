@@ -58,6 +58,7 @@ public sealed record ExportedCopy(
     int? PersonalRating,
     string? PersonalNotes,
     Guid? UserCoverImageId,
+    Guid? SignatureImageId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
@@ -117,7 +118,7 @@ public sealed class ExportCopies(
         c.Condition, c.Location, c.IsSigned, c.SignedNotes, c.IsFirstEdition, c.IsRareCollectible,
         tagNames.Order(StringComparer.OrdinalIgnoreCase).ToList(), c.DateAcquired,
         c.PurchasePrice is { } price ? new MoneyDto(price.Amount, price.Currency) : null,
-        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.UserCoverImageId, c.CreatedAt, c.UpdatedAt);
+        c.AcquisitionSource, c.ReadingStatus, c.PersonalRating, c.PersonalNotes, c.UserCoverImageId, c.SignatureImageId, c.CreatedAt, c.UpdatedAt);
 
     /// <summary>The download's file name, e.g. <c>verso-export-2026-12-07.csv</c> (the date is UTC).</summary>
     public static string FileName(DateTimeOffset exportedAt, ExportFileFormat format) =>

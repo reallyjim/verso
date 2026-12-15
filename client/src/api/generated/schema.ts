@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copies/{id}/signature-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetCopySignatureImage"];
+        delete: operations["RemoveCopySignatureImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/activity": {
         parameters: {
             query?: never;
@@ -624,7 +640,7 @@ export interface components {
             password: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopySignatureImageSet" | "CopySignatureImageRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "UserMovedToLibrary" | "ActivityPurged";
         ActivityDetails: {
             changes?: components["schemas"]["FieldChange"][];
             /** Format: int32 */
@@ -732,6 +748,8 @@ export interface components {
             personalNotes: null | string;
             /** Format: uuid */
             userCoverImageId: null | string;
+            /** Format: uuid */
+            signatureImageId: null | string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -910,6 +928,8 @@ export interface components {
             personalNotes: null | string;
             /** Format: uuid */
             userCoverImageId: null | string;
+            /** Format: uuid */
+            signatureImageId: null | string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2661,6 +2681,101 @@ export interface operations {
         };
     };
     RemoveCopyCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetCopySignatureImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveCopySignatureImage: {
         parameters: {
             query?: never;
             header?: never;

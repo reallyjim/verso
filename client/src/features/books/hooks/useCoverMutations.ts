@@ -45,6 +45,36 @@ export function useRemoveCopyCover(id: string) {
   })
 }
 
+/** Uploads the picture of a signed copy's signature page (POST /api/copies/{id}/signature-image). */
+export function useSetSignatureImage(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) =>
+      unwrap(
+        api.POST('/api/copies/{id}/signature-image', {
+          params: { path: { id } },
+          // Same multipart trick as the cover photo above.
+          body: { file: file.name },
+          bodySerializer: () => {
+            const form = new FormData()
+            form.append('file', file)
+            return form
+          },
+        }),
+      ),
+    // Only the copy changes; the signature image is on its page, not on cards, and not in Needs attention.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+  })
+}
+
+export function useRemoveSignatureImage(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/api/copies/{id}/signature-image', { params: { path: { id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: copyKeys.all }),
+  })
+}
+
 /**
  * "Refresh cover" (docs/SPEC.md 10.4): asks the server to look the edition's cover up again. The answer is
  * the edition, now Pending; the copy's detail query (which polls while Pending) shows the new cover when it

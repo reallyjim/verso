@@ -2167,6 +2167,134 @@
         }
       }
     },
+    "/api/copies/{id}/signature-image": {
+      "post": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "SetCopySignatureImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Covers"
+        ],
+        "operationId": "RemoveCopySignatureImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/activity": {
       "get": {
         "tags": [
@@ -3094,6 +3222,8 @@
           "CopyDeletedForever",
           "CopyPhotoSet",
           "CopyPhotoRemoved",
+          "CopySignatureImageSet",
+          "CopySignatureImageRemoved",
           "CopiesAddedInBulk",
           "TrashEmptied",
           "TrashPurged",
@@ -3464,6 +3594,7 @@
           "personalRating",
           "personalNotes",
           "userCoverImageId",
+          "signatureImageId",
           "createdAt",
           "updatedAt"
         ],
@@ -3557,6 +3688,13 @@
             ]
           },
           "userCoverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "signatureImageId": {
             "type": [
               "null",
               "string"
@@ -4260,6 +4398,7 @@
           "personalRating",
           "personalNotes",
           "userCoverImageId",
+          "signatureImageId",
           "createdAt",
           "updatedAt"
         ],
@@ -4349,6 +4488,13 @@
             ]
           },
           "userCoverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "signatureImageId": {
             "type": [
               "null",
               "string"

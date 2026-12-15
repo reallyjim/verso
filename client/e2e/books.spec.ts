@@ -36,6 +36,11 @@ test('add a book by hand, edit it with a signed note, and delete it', async ({ p
   await expect(page.getByRole('list', { name: 'Flags' }).getByText('Signed')).toBeVisible()
   await expect(page.getByText('Study, shelf 3')).toBeVisible()
 
+  // The book is signed, so it can have a picture of the signature page (separate from the cover)
+  await page.getByLabel('Picture of the signature page', { exact: true }).setInputFiles(samplePhoto)
+  await expect(page.getByText('Signature image added', { exact: true })).toBeVisible()
+  await expectLoadedImage(page.getByRole('img', { name: `Signature page of ${title}` }))
+
   // Add a photo of the copy; it replaces the placeholder cover
   await page.getByLabel('Photo of your copy', { exact: true }).setInputFiles(samplePhoto)
   await expect(page.getByText('Photo added', { exact: true })).toBeVisible()

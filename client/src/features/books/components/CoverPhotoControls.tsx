@@ -4,10 +4,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import type { Copy } from '@/features/books/hooks/useCopies'
 import { useRemoveCopyCover, useSetCopyCover } from '@/features/books/hooks/useCoverMutations'
+import { acceptedImageTypes, imageProblem } from '@/features/books/image-upload'
 import { toast } from '@/lib/toast'
-
-const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp']
-const maxBytes = 5 * 1024 * 1024 // the server's limit too (docs/SPEC.md 10)
 
 /**
  * Add, replace or remove your own photo of this copy (for example the signed title page).
@@ -24,12 +22,9 @@ export function CoverPhotoControls({ copy }: { copy: Copy }) {
   const busy = setCover.isPending || removeCover.isPending
 
   function upload(file: File) {
-    if (!acceptedTypes.includes(file.type)) {
-      toast({ variant: 'destructive', title: 'Use a JPEG, PNG or WebP picture' })
-      return
-    }
-    if (file.size > maxBytes) {
-      toast({ variant: 'destructive', title: 'The picture is larger than 5 MB' })
+    const problem = imageProblem(file)
+    if (problem) {
+      toast({ variant: 'destructive', title: problem })
       return
     }
     setCover.mutate(file, {
@@ -47,7 +42,7 @@ export function CoverPhotoControls({ copy }: { copy: Copy }) {
       <input
         ref={fileInput}
         type="file"
-        accept={acceptedTypes.join(',')}
+        accept={acceptedImageTypes.join(',')}
         aria-label="Photo of your copy"
         className="sr-only"
         tabIndex={-1}
