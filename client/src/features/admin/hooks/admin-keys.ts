@@ -8,3 +8,7 @@ export const invitationKeys = {
   all: ['invitations'] as const,
   list: (page: number) => ['invitations', 'list', { page }] as const,
 }
+
+export const libraryKeys = {
+  all: ['libraries'] as const,
+}

@@ -85,6 +85,8 @@ internal sealed class UserAccounts(
         from user in db.Users
         join userRole in db.UserRoles on user.Id equals userRole.UserId
         join role in db.Roles on userRole.RoleId equals role.Id
+        join membership in db.LibraryMemberships on user.Id equals membership.UserId into memberships
+        from membership in memberships.DefaultIfEmpty()
         select new UserRow
         {
             Id = user.Id,
@@ -93,6 +95,8 @@ internal sealed class UserAccounts(
             CreatedAt = user.CreatedAt,
             DisabledAt = user.DisabledAt,
             MustChangePassword = user.MustChangePassword,
+            LibraryId = membership == null ? null : membership.LibraryId,
+            LibraryName = membership == null ? null : db.Libraries.Where(l => l.Id == membership.LibraryId).Select(l => l.Name).FirstOrDefault(),
         };
 
     /// <summary>
@@ -107,10 +111,13 @@ internal sealed class UserAccounts(
         public required DateTimeOffset CreatedAt { get; init; }
         public required DateTimeOffset? DisabledAt { get; init; }
         public required bool MustChangePassword { get; init; }
+        public required Guid? LibraryId { get; init; }
+        public required string? LibraryName { get; init; }
     }
 
     private static UserSummary ToSummary(UserRow row) => new(
-        row.Id, row.Email, Enum.Parse<UserRole>(row.Role), row.CreatedAt, row.DisabledAt, row.MustChangePassword);
+        row.Id, row.Email, Enum.Parse<UserRole>(row.Role), row.CreatedAt, row.DisabledAt, row.MustChangePassword,
+        row.LibraryId, row.LibraryName);
 
     /// <summary>Turns Identity's errors into field errors the client can show next to the right input.</summary>
     private static void Check(IdentityResult result, string field)

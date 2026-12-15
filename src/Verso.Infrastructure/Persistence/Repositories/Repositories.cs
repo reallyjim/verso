@@ -36,6 +36,24 @@ internal sealed class InvitationRepository(VersoDbContext db) : IInvitationRepos
 internal sealed class LibraryRepository(VersoDbContext db) : ILibraryRepository
 {
     public void Add(Library library) => db.Libraries.Add(library);
+
+    public void AddMembership(LibraryMembership membership) => db.LibraryMemberships.Add(membership);
+
+    public Task<Library?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Libraries.SingleOrDefaultAsync(l => l.Id == id, cancellationToken);
+
+    public Task<LibraryMembership?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.LibraryMemberships.SingleOrDefaultAsync(m => m.UserId == userId, cancellationToken);
+
+    public async Task<IReadOnlyList<LibrarySummary>> ListAsync(CancellationToken cancellationToken) =>
+        await db.Libraries
+            .OrderBy(l => l.Name).ThenBy(l => l.Id)
+            .Select(l => new LibrarySummary(
+                l.Id, l.Name, db.LibraryMemberships.Count(m => m.LibraryId == l.Id), l.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public Task<bool> NameInUseAsync(string name, CancellationToken cancellationToken) =>
+        db.Libraries.AnyAsync(l => l.Name.ToLower() == name.ToLower(), cancellationToken);
 }
 
 internal sealed class UnitOfWork(VersoDbContext db) : IUnitOfWork

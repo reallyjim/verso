@@ -6,9 +6,10 @@ namespace Verso.Domain.Tests;
 public class InvitationTests
 {
     private static readonly Guid AdminId = Guid.CreateVersion7();
+    private static readonly Guid LibraryId = Guid.CreateVersion7();
 
     private static (Invitation Invitation, string Token) Create(string email = "Friend@Example.com") =>
-        Invitation.Create(email, UserRole.Member, AdminId, TestData.Now);
+        Invitation.Create(email, UserRole.Member, AdminId, LibraryId, TestData.Now);
 
     [Fact]
     public void Stores_only_a_hash_of_a_random_url_safe_token()

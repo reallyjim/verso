@@ -144,6 +144,7 @@ public static class AuthSetup
                     .Select(u => new
                     {
                         u.DisabledAt,
+                        LibraryId = db.LibraryMemberships.Where(m => m.UserId == u.Id).Select(m => (Guid?)m.LibraryId).FirstOrDefault(),
                         Roles = (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where ur.UserId == u.Id select r.Name!).ToList(),
                     })
                     .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
@@ -154,16 +155,25 @@ public static class AuthSetup
                     return;
                 }
 
+                // The library works the same way: moving a user to another library (docs/SPEC.md 7) takes
+                // effect on their next request, and they stay signed in.
                 var inCookie = context.Principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Order().ToList();
-                if (!inCookie.SequenceEqual(account.Roles.Order()))
+                var libraryInCookie = context.Principal.FindFirstValue(VersoClaims.LibraryId);
+                var libraryInDatabase = account.LibraryId?.ToString();
+                if (!inCookie.SequenceEqual(account.Roles.Order()) || libraryInCookie != libraryInDatabase)
                 {
                     var identity = new ClaimsIdentity(current);
-                    foreach (var claim in identity.FindAll(ClaimTypes.Role).ToList())
+                    foreach (var claim in identity.FindAll(ClaimTypes.Role).Concat(identity.FindAll(VersoClaims.LibraryId)).ToList())
                     {
                         identity.RemoveClaim(claim);
                     }
 
                     identity.AddClaims(account.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
+                    if (libraryInDatabase is not null)
+                    {
+                        identity.AddClaim(new Claim(VersoClaims.LibraryId, libraryInDatabase));
+                    }
+
                     context.ReplacePrincipal(new ClaimsPrincipal(identity));
                     context.ShouldRenew = true;
                 }

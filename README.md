@@ -145,6 +145,10 @@ images are not included (they are referenced by ID); back them up with the `cove
   look up an ISBN or export. A **Member** can also add, edit and delete books and covers, look up ISBNs,
   bulk add and export. An **Admin** can also use the admin pages. The screens hide what a role cannot do,
   and the API refuses it with 403 regardless.
+- **Libraries:** each person belongs to one library, with its own books and tags. New people join the
+  library of the admin who invited them. On **Admin > Users**, an admin can add a library and choose a
+  user's library from the table to move them; it applies on their next request, and the books they added
+  stay in the library they were added to.
 - **Sessions:** an HttpOnly cookie, sliding 7 days, never longer than 30 days. Passwords lock for 15
   minutes after 5 failed attempts.
 - **Anti-forgery:** every POST/PUT/PATCH/DELETE under `/api` needs the `X-XSRF-TOKEN` header, copied from
@@ -398,7 +402,7 @@ npm run e2e                               # or: E2E_BASE_URL=http://localhost:51
 ```
 
 The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`, `e2e/libraries.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

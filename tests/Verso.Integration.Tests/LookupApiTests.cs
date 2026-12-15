@@ -70,7 +70,7 @@ public class LookupApiTests(PostgresDatabase database) : ApiTestBase(database)
         Assert.Equal("J. R. R. Tolkien", again.GetProperty("edition").GetProperty("authors")[0].GetProperty("name").GetString());
 
         // Another library sees the shared edition but owns none of it.
-        var member = await AcceptInviteAsync(await InviteAsync(client, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(client, "reader@verso.test");
         var theirs = await ReadJsonAsync(await LookupAsync(member, Hobbit));
         Assert.Equal(0, theirs.GetProperty("ownedCopies").GetInt32());
     }

@@ -12,7 +12,18 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
         builder.Property(l => l.Id).ValueGeneratedNever();
         builder.Property(l => l.Name).HasMaxLength(Library.NameMaxLength);
 
-        // Not unique: v1 gives each user one library, but more are allowed later.
         builder.HasOne<VersoUser>().WithMany().HasForeignKey(l => l.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class LibraryMembershipConfiguration : IEntityTypeConfiguration<LibraryMembership>
+{
+    public void Configure(EntityTypeBuilder<LibraryMembership> builder)
+    {
+        // A user has exactly one membership in v1, so the user is the key.
+        builder.HasKey(m => m.UserId);
+        builder.HasIndex(m => m.LibraryId);
+        builder.HasOne<VersoUser>().WithOne().HasForeignKey<LibraryMembership>(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Library>().WithMany().HasForeignKey(m => m.LibraryId).OnDelete(DeleteBehavior.Restrict);
     }
 }

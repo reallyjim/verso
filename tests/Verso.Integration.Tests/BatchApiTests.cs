@@ -118,7 +118,7 @@ public class BatchApiTests(PostgresDatabase database) : ApiTestBase(database)
     {
         var admin = await AdminClientAsync();
         var earthsea = await EditionAsync(admin, "A Wizard of Earthsea");
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
 
         await SaveAsync(member, new { editionId = earthsea, quantity = 1, copy = Defaults });
 

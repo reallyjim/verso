@@ -3,8 +3,9 @@ using Verso.Domain.Common;
 namespace Verso.Domain.Libraries;
 
 /// <summary>
-/// A user's library. Copies and tags belong to exactly one library. v1 creates one library per user;
-/// the model allows more so family members can have their own later (docs/SPEC.md 5.1).
+/// A library. Copies and tags belong to exactly one library. Users belong to a library through a
+/// <see cref="LibraryMembership"/>; bootstrap creates the first library and admins can add more
+/// (docs/SPEC.md 5.1).
 /// </summary>
 public sealed class Library
 {

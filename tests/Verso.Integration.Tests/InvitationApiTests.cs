@@ -25,9 +25,14 @@ public class InvitationApiTests(PostgresDatabase database) : ApiTestBase(databas
         Assert.Equal("Member", me.GetProperty("roles")[0].GetString());
         Assert.False(me.GetProperty("mustChangePassword").GetBoolean());
 
-        // The new user gets their own library, and can sign in again later with the chosen password.
-        Assert.Equal([1L], await QueryAsync<long>(
+        // The new user joins the inviting admin's library (no library of their own), and can sign in again
+        // later with the chosen password.
+        Assert.Equal([0L], await QueryAsync<long>(
             "SELECT count(*) FROM libraries l JOIN users u ON u.id = l.owner_user_id WHERE u.email = 'friend@verso.test'"));
+        Assert.Equal([1L], await QueryAsync<long>(
+            "SELECT count(*) FROM library_memberships m JOIN users u ON u.id = m.user_id JOIN users a ON a.email = $1 "
+            + "JOIN library_memberships am ON am.user_id = a.id WHERE u.email = 'friend@verso.test' AND m.library_id = am.library_id",
+            VersoApiFactory.AdminEmail));
         await SignedInClientAsync("friend@verso.test", "member-password-789");
     }
 

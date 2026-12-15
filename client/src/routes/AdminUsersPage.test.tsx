@@ -16,8 +16,24 @@ const adminUser: UserSummary = {
   createdAt: '2026-01-02T10:00:00Z',
   disabledAt: null,
   mustChangePassword: false,
+  libraryId: 'lib-home',
+  libraryName: 'My library',
 }
 const reader: UserSummary = { ...adminUser, id: member.id, email: member.email, role: 'Member' }
+
+type LibrarySummary = components['schemas']['LibrarySummary']
+const home: LibrarySummary = {
+  id: 'lib-home',
+  name: 'My library',
+  members: 2,
+  createdAt: '2026-01-02T10:00:00Z',
+}
+const office: LibrarySummary = {
+  id: 'lib-office',
+  name: 'Office',
+  members: 0,
+  createdAt: '2026-02-02T10:00:00Z',
+}
 
 /** A fake user API that keeps disabled/enabled state, so the page's refetch shows the change. */
 function usersApi(users: UserSummary[]) {
@@ -29,7 +45,29 @@ function usersApi(users: UserSummary[]) {
     state.set(id, updated)
     return HttpResponse.json(updated)
   }
+  const libraries = [home, office]
   return [
+    http.get('*/api/admin/libraries', () => HttpResponse.json(libraries)),
+    http.post('*/api/admin/libraries', async ({ request }) => {
+      const { name } = (await request.json()) as { name: string }
+      if (libraries.some((l) => l.name.toLowerCase() === name.toLowerCase()))
+        return problem(400, {
+          title: 'Validation failed',
+          errors: { name: ['A library with this name already exists.'] },
+        })
+      const created = { id: `lib-${name}`, name, members: 0, createdAt: '2026-12-14T10:00:00Z' }
+      libraries.push(created)
+      return HttpResponse.json(created, { status: 201 })
+    }),
+    http.put('*/api/admin/users/:id/library', async ({ params, request }) => {
+      const user = state.get(String(params.id))
+      const { libraryId } = (await request.json()) as { libraryId: string }
+      const target = libraries.find((l) => l.id === libraryId)
+      if (!user || !target) return problem(404, { title: 'Not found.' })
+      const updated = { ...user, libraryId: target.id, libraryName: target.name }
+      state.set(user.id, updated)
+      return HttpResponse.json(updated)
+    }),
     http.get('*/api/admin/users', () =>
       HttpResponse.json({ items: [...state.values()], total: state.size, page: 1, pageSize: 50 }),
     ),
@@ -147,6 +185,7 @@ describe('AdminUsersPage', () => {
     server.use(
       signedInAs(admin),
       http.get('*/api/admin/users', () => problem(500, { title: 'Server error' })),
+      http.get('*/api/admin/libraries', () => HttpResponse.json([home])),
     )
     renderRoute('/admin/users')
 
@@ -160,5 +199,40 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Invitations' })).not.toBeInTheDocument()
+  })
+
+  it('moves a user to another library from the list, but not yourself', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: 'Library for reader@verso.test' })
+    expect(screen.queryByRole('combobox', { name: 'Library for admin@verso.test' })).not.toBeInTheDocument()
+    expect(select).toHaveValue('lib-home')
+
+    await user.selectOptions(select, 'lib-office')
+
+    expect(await screen.findByText('User moved')).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Library for reader@verso.test' })).toHaveValue(
+      'lib-office',
+    )
+  })
+
+  it('lists the libraries and adds one, showing the server’s message for a taken name', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    const form = await screen.findByRole('form', { name: 'New library' })
+    expect(await screen.findByText('2 members')).toBeInTheDocument()
+
+    await user.type(within(form).getByLabelText('Library name'), 'office')
+    await user.click(within(form).getByRole('button', { name: 'Add library' }))
+    expect(await screen.findByText('A library with this name already exists.')).toBeInTheDocument()
+
+    await user.clear(within(form).getByLabelText('Library name'))
+    await user.type(within(form).getByLabelText('Library name'), 'Cabin')
+    await user.click(within(form).getByRole('button', { name: 'Add library' }))
+    expect(await screen.findByText('Library created')).toBeInTheDocument()
   })
 })

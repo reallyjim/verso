@@ -28,6 +28,8 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
 
     public DbSet<Library> Libraries => Set<Library>();
 
+    public DbSet<LibraryMembership> LibraryMemberships => Set<LibraryMembership>();
+
     public DbSet<Edition> Editions => Set<Edition>();
 
     public DbSet<Person> People => Set<Person>();

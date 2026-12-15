@@ -47,7 +47,10 @@ public sealed class BootstrapAdmin(IUserAccounts accounts, ILibraryRepository li
                     + string.Join(" ", ex.Errors.SelectMany(e => e.Value)), ex);
             }
 
-            libraries.Add(Library.Create("My library", userId, time.GetUtcNow()));
+            var now = time.GetUtcNow();
+            var library = Library.Create("My library", userId, now);
+            libraries.Add(library);
+            libraries.AddMembership(LibraryMembership.Create(userId, library.Id, now));
             await unitOfWork.SaveChangesAsync(ct);
             return BootstrapOutcome.AdminCreated;
         }, cancellationToken);

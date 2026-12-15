@@ -254,7 +254,7 @@ public class SearchApiTests(PostgresDatabase database) : ApiTestBase(database)
     public async Task Search_filters_and_facets_never_reach_another_librarys_books()
     {
         var admin = await LibraryAsync();
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
         await BookApiTests.CreateAsync(member, Book("The Hobbit Companion", "Someone Else", tags: ["Fantasy"], location: "Study"));
 
         Assert.Equal(["The Hobbit Companion"], await TitlesAsync(member, "q=hobbit"));

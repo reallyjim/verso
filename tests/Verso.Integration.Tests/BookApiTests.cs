@@ -296,7 +296,7 @@ public class BookIsolationApiTests(PostgresDatabase database) : ApiTestBase(data
     public async Task Another_library_cannot_see_or_change_a_copy()
     {
         var admin = await AdminClientAsync();
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
         var copy = await BookApiTests.CreateAsync(admin, BookApiTests.NewBook(tags: ["Private tag"]));
         var id = copy.GetProperty("id").GetString();
         var editionId = copy.GetProperty("edition").GetProperty("id").GetString();

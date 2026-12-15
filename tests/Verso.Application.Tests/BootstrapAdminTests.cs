@@ -19,7 +19,9 @@ public class BootstrapAdminTests
         Assert.Equal(BootstrapOutcome.AdminCreated, outcome);
         var admin = Assert.Single(_accounts.Users);
         Assert.Equal(("admin@example.com", UserRole.Admin, true), (admin.Email, admin.Role, admin.MustChangePassword));
-        Assert.Equal(admin.Id, Assert.Single(_libraries.All).OwnerUserId);
+        var library = Assert.Single(_libraries.All);
+        Assert.Equal(admin.Id, library.OwnerUserId);
+        Assert.Equal(library.Id, Assert.Single(_libraries.Memberships).LibraryId);
         Assert.True(_accounts.RolesEnsured);
     }
 

@@ -22,11 +22,10 @@ public sealed class VersoClaimsPrincipalFactory(
     {
         var identity = await base.GenerateClaimsAsync(user);
 
-        // v1 has one library per user; the oldest one is the user's library.
-        var libraryId = await db.Libraries
-            .Where(l => l.OwnerUserId == user.Id)
-            .OrderBy(l => l.CreatedAt)
-            .Select(l => (Guid?)l.Id)
+        // The user's library comes from their membership (docs/SPEC.md 5.1).
+        var libraryId = await db.LibraryMemberships
+            .Where(m => m.UserId == user.Id)
+            .Select(m => (Guid?)m.LibraryId)
             .FirstOrDefaultAsync();
         if (libraryId is not null)
         {

@@ -64,7 +64,9 @@ internal sealed class FakeUserAccounts : IUserAccounts
         throw new NotSupportedException("Not needed by these tests.");
 
     public Task<UserSummary?> FindAsync(Guid id, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("Not needed by these tests.");
+        Task.FromResult(Users.Where(u => u.Id == id)
+            .Select(u => (UserSummary?)new UserSummary(u.Id, u.Email, u.Role, DateTimeOffset.UnixEpoch, null, u.MustChangePassword, null, null))
+            .SingleOrDefault());
 
     public Task<int> CountEnabledAdminsAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException("Not needed by these tests.");
@@ -80,7 +82,29 @@ internal sealed class FakeLibraries : ILibraryRepository
 {
     public List<Library> All { get; } = [];
 
+    public List<LibraryMembership> Memberships { get; } = [];
+
     public void Add(Library library) => All.Add(library);
+
+    public void AddMembership(LibraryMembership membership) => Memberships.Add(membership);
+
+    public Task<Library?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(All.SingleOrDefault(l => l.Id == id));
+
+    public Task<LibraryMembership?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(Memberships.SingleOrDefault(m => m.UserId == userId));
+
+    public Task<IReadOnlyList<LibrarySummary>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LibrarySummary>>(All
+            .Select(l => new LibrarySummary(l.Id, l.Name, Memberships.Count(m => m.LibraryId == l.Id), l.CreatedAt)).ToList());
+
+    public Task<bool> NameInUseAsync(string name, CancellationToken cancellationToken) =>
+        Task.FromResult(All.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)));
+}
+
+internal sealed class FakeCurrentLibraryOfUser(Guid? libraryId = null) : ICurrentLibrary
+{
+    public Guid? LibraryId { get; } = libraryId ?? Guid.CreateVersion7();
 }
 
 internal sealed class FakeUnitOfWork : IUnitOfWork

@@ -28,13 +28,15 @@ internal static class InvitationMapping
 
 /// <summary>An admin invites someone by email. Any earlier open invitation for that email is revoked.</summary>
 public sealed class CreateInvitation(
-    IInvitationRepository invitations, IUserAccounts accounts, ICurrentUser currentUser,
+    IInvitationRepository invitations, IUserAccounts accounts, ICurrentUser currentUser, ICurrentLibrary currentLibrary,
     IUnitOfWork unitOfWork, AppUrls urls, TimeProvider time)
 {
     public async Task<CreatedInvitation> HandleAsync(string email, UserRole role, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var (invitation, token) = Invitation.Create(email, role, currentUser.UserId, now);
+        var (invitation, token) = Invitation.Create(
+            email, role, currentUser.UserId,
+            currentLibrary.LibraryId ?? throw new InvalidOperationException("The inviting admin has no library."), now);
 
         if (await accounts.EmailInUseAsync(invitation.Email, cancellationToken))
         {
@@ -91,7 +93,7 @@ public sealed class CheckInvitation(IInvitationRepository invitations, TimeProvi
 }
 
 /// <summary>
-/// The invitee sets a password. Creates the account and the user's library, and marks the invitation used,
+/// The invitee sets a password. Creates the account, adds it to the invitation's library, and marks the invitation used,
 /// all in one transaction. Returns the new user's ID.
 /// </summary>
 public sealed class AcceptInvitation(
@@ -111,7 +113,7 @@ public sealed class AcceptInvitation(
             }
 
             var userId = await accounts.CreateAsync(invitation.Email, password, invitation.Role, mustChangePassword: false, ct);
-            libraries.Add(Library.Create("My library", userId, now));
+            libraries.AddMembership(LibraryMembership.Create(userId, invitation.LibraryId, now));
             invitation.Accept(userId, now);
             await unitOfWork.SaveChangesAsync(ct);
             return userId;

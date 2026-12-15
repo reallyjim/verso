@@ -4,7 +4,7 @@
 
 **Verso** is a web application for cataloguing a personal book library. A user adds books manually or by ISBN lookup, records details about the physical copy they own (condition, location, signed status), and searches and filters the collection.
 
-The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **shared-library application**: one library that everyone with an account belongs to, accounts by invitation only, each person being an Admin, a Member or a Viewer of that library (section 7). It is designed to be **multi-library ready**, so separate libraries (for example for another household) could be added later without a rewrite. No multi-library UI is built in v1.
+The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **shared-library application**: one library that everyone with an account belongs to, accounts by invitation only, each person being an Admin, a Member or a Viewer of that library (section 7). It supports **more than one library** (for example for another household): an admin can create libraries and move a user from one to another (sections 5.1 and 7). Each user belongs to exactly one library at a time, and there is no library switcher.
 
 The developer is the sole maintainer, is an experienced C#/.NET developer, and is new to React. The spec therefore favors few dependencies, strong conventions, generated code over hand-written glue, and includes learning notes (section 19).
 
@@ -23,7 +23,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 | Routing | React Router |
 | Forms | React Hook Form with Zod validation |
 | API client | Generated from the backend's OpenAPI document; never hand-written |
-| Users | One shared library. Every account belongs to it as an Admin, a Member or a Viewer. Keep the door open for multiple libraries |
+| Users | Every account belongs to one library as an Admin, a Member or a Viewer. A new library starts at bootstrap; admins can add more and move users between them |
 | Registration | Invite-only; an admin decides who is invited and with which role |
 | Edition data | Shared catalog; an edition looked up once is reused |
 | Signed flag | Boolean plus an optional free-text context note |
@@ -61,7 +61,7 @@ The developer is the sole maintainer, is an experienced C#/.NET developer, and i
 - Docker Compose deployment
 
 ### Deferred (design must not block these)
-- Multiple libraries, and one person belonging to several of them (the role would then be held per library; section 5.1)
+- One person belonging to several libraries at once, with a library switcher (the role would then be held per library; section 5.1)
 - Per-person reading status, rating and notes (section 5.4)
 - Per-library overrides of shared edition data
 - External sign-in (Google, Microsoft, OIDC)
@@ -105,8 +105,8 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 
 **Library** (aggregate root)
 - `LibraryId`, `Name`, `OwnerUserId`, `CreatedAt`
-- v1 has exactly **one Library**, created together with the first admin at bootstrap (`OwnerUserId` is that admin). Every account created later joins this library through an invitation; no one gets a personal library. All user-facing data hangs off a library.
-- `LibraryMembership`: `LibraryId`, `UserId` (a user has exactly one membership in v1), `JoinedAt`. The current library for a request is found through the signed-in user's membership, so adding libraries later means allowing more memberships, not rewriting every query. In v1 the user's role (section 7) applies to this one library; when more libraries arrive the role should move onto the membership (section 20).
+- The first **Library** is created together with the first admin at bootstrap (`OwnerUserId` is that admin). An admin can create more (a unique name, case ignored). Every account created later joins the **inviting admin's library** through an invitation; no one gets a personal library. All user-facing data hangs off a library.
+- `LibraryMembership`: `LibraryId`, `UserId` (the key: a user has exactly one membership), `JoinedAt`. Moving a user to another library changes their membership; the copies and tags they added belong to the library, not to them, so they stay where they are. The current library for a request is found through the signed-in user's membership, so adding libraries later means allowing more memberships, not rewriting every query. In v1 the user's role (section 7) applies to this one library; when more libraries arrive the role should move onto the membership (section 20).
 
 **Edition** (aggregate root, shared catalog, not library-scoped)
 - `EditionId`
@@ -157,7 +157,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 - Every user has exactly one role (`Admin`, `Member` or `Viewer`) and, in v1, exactly one library membership. There is always at least one active `Admin`.
 
 ### 5.4 Shared editing and shared "personal" fields (v1 caveats)
-Because the catalog is shared and v1 has one library, editing a looked-up edition's title, publisher and similar fields edits the shared record directly. This is acceptable while there is a single library. When a second library is introduced, edits must become per-library overrides, or edition edits must be restricted to admins. The `Source`/`FetchedAt` fields exist to make that migration straightforward. Do not add override logic now.
+Because the catalog is shared across libraries, editing a looked-up edition's title, publisher and similar fields edits the shared record directly. This is acceptable while the libraries belong to people who trust each other (one household, or friends). If libraries ever belong to strangers, edits must become per-library overrides, or edition edits must be restricted to admins. The `Source`/`FetchedAt` fields exist to make that migration straightforward. Do not add override logic now.
 
 Everyone in the library works on the same copies. Admins and Members can edit editions and copies, and every change is visible to everyone in the library; Viewers cannot edit. `ReadingStatus`, `PersonalRating` and `PersonalNotes` live on the `Copy`, so with several members they hold **one value per copy, shared by all members**, not one per person. Per-person values would need a separate table keyed by user and copy; that is deferred (section 20). Do not add it now.
 
@@ -181,7 +181,7 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - Auth cookie: `HttpOnly`, `Secure` (when HTTPS), `SameSite=Lax` or stricter, sliding expiration with a sensible absolute limit.
 - API endpoints return **401** (unauthenticated) and **403** (forbidden) as status codes. They never redirect to a login page. The SPA reacts to 401 by routing to `/login`.
 - **Anti-forgery:** the API issues a readable anti-forgery token cookie and requires its value in a request header (e.g. `X-XSRF-TOKEN`) on every state-changing request (POST, PUT, PATCH, DELETE). The generated or shared API client attaches the header automatically in one place.
-- **Roles.** Each user has one role. In v1 it applies to the one library they belong to. Everyone in the library sees the same books.
+- **Roles.** Each user has one role. It applies to the one library they belong to, and it stays the same when an admin moves them to another library. Everyone in the library sees the same books.
 
   | Role | Can do |
   |---|---|
@@ -196,7 +196,8 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - **Registration is closed.** There is no public sign-up endpoint.
 - **First-run bootstrap:** if no users exist at startup, create an Admin from `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. Require a password change at first login. Ignore these variables once any user exists.
 - **Invitations:** an admin enters an email address and chooses a role (`Admin`, `Member` or `Viewer`). The system creates an `Invitation`, for the admin's library, with a single-use, expiring token (default 7 days; only the hash is stored). The admin page shows a copyable invite link (`{APP_BASE_URL}/accept-invite?token=...`). Sending email is out of scope for v1, but the design should allow an `IEmailSender` to be added. The invitee opens the link, sets a password, and gets an account in that library with the chosen role. No personal library is created.
-- Admin capabilities: list users, change a user's role, list and revoke pending invitations, disable or enable a user. Admins cannot delete, disable or demote the last remaining admin.
+- **Moving a user.** An admin chooses another library for a user (`PUT /api/admin/users/{id}/library`). It takes effect on the user's **next request** and they stay signed in: the per-request check that reads the role (above) also reads the membership, and replaces the library in the sign-in cookie when it differs. Moving a user into the library they are already in changes nothing. Admin pages are not scoped to a library: the user list shows every account with its library, and an admin can move any user (including, through the API, themselves; the page shows an admin's own library as text).
+- Admin capabilities: list users with their library, change a user's role, move a user to another library, create and list libraries, list and revoke pending invitations, disable or enable a user. Admins cannot delete, disable or demote the last remaining admin.
 - All API endpoints except login, accept-invite (and its token check) and `/healthz` require authentication. Admin endpoints require the `Admin` role.
 
 ## 8. ISBN Lookup
@@ -373,7 +374,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
-| Admin | `GET /api/admin/users`, `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name and member count), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
 
 **Permissions.**
@@ -623,7 +624,7 @@ Secrets are never logged and never committed. The app fails fast at startup with
 - *Integration tests:* real Postgres through Testcontainers covering migrations, search (full-text and fuzzy), library-scoping query filters and the unique-ISBN constraint, plus HTTP-level tests of the API (auth required, anti-forgery enforced, problem-details shape). Provider clients are tested against recorded HTTP fixtures, never live APIs. That includes cover downloads: tests cover a redirect to a disallowed host, an oversized body, a non-image response, and a private-address URL.
 - *Isolation test:* with two libraries seeded, verify that no query or endpoint returns the other library's copies. This includes `/api/summary`.
 - *Summary tests:* with seeded data, verify each aggregate: oldest and newest ordering and tie-breaking, editions with no year excluded, two copies of one edition listed once, author ranking counting only Role = Author, the pre-1900 bucket, empty decades between the first and last as zero, format counts, and signed count and recent list.
-- *Authorization tests:* for each role (Viewer, Member, Admin), every endpoint returns the expected status. Viewers get 403 on every change, on ISBN lookup and on the export, and succeed on other reads. Members get 403 on `/api/admin/*`, including the activity log. Viewers get 403 on `/api/attention` and every `/api/trash` endpoint. A role change or a disabled account takes effect on the user's next request. The last remaining admin cannot be demoted or disabled.
+- *Authorization tests:* for each role (Viewer, Member, Admin), every endpoint returns the expected status. Viewers get 403 on every change, on ISBN lookup and on the export, and succeed on other reads. Members get 403 on `/api/admin/*`, including the activity log. Viewers get 403 on `/api/attention` and every `/api/trash` endpoint. A role change or a disabled account takes effect on the user's next request. The last remaining admin cannot be demoted or disabled. Moving a user takes effect on their next request, an invited user joins the inviting admin's library, and Members and Viewers get 403 on every library endpoint.
 
 - *Trash tests:* deleting sets `DeletedAt` and removes nothing; a trashed copy is absent from the list, search, facets, Summary, export, Needs attention, the "already owned" check and the cover worker; restore returns it intact (tags, notes, flags, user photo); restoring a purged copy returns 404; the purge job removes only copies older than the retention period, and also removes their user photo files.
 - *Needs attention tests:* with seeded data, each check returns exactly the expected copies, ignores trashed copies and other libraries, `possible-duplicates` groups by normalized title and first author, counts match the rows, and the filters narrow both the counts and the rows and the sort orders the rows as requested (duplicate groups by their first member).
@@ -725,7 +726,7 @@ You already know several languages, so the goal is the React mental model, not t
 - Once the library is loaded, measure how many of your books each cover source finds, and decide whether a paid source (for example ISBNdb) is worth adding later (section 10.2).
 - Summary page era: it uses the edition's publication year (the printing). Showing the era of the *work* would need the original publication year from Open Library's work record, stored on the edition (section 12.6).
 - More Summary cards if wanted: books added over time, and a data-completeness list. Missing location and missing tags were left out of Needs attention on purpose; add them as checks (`no-location`, `no-tags`) if you later want them.
-- Roles apply to the one library a user belongs to. When multiple libraries arrive, move the role onto `LibraryMembership` so one person can be an Admin in one library and a Viewer in another (section 5.1).
+- Roles apply to the one library a user belongs to. If one person should belong to several libraries, move the role onto `LibraryMembership` so one person can be an Admin in one library and a Viewer in another (section 5.1).
 - Needs attention has no "dismiss" action, so a legitimate possible-duplicate pair (for example a hardcover and a paperback of one book) stays listed. Add "ignore this pair" if it becomes annoying.
 - Whether Members should be able to delete forever from the Trash, or only Admins. v1 lets both, since both can already delete.
 - Reading status, rating and notes are one value per copy, shared by everyone in the library. Per-person values need a table keyed by user and copy (section 5.4).

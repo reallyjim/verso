@@ -26,6 +26,7 @@ public static class ApiRoutes
         CoverEndpoints.MapCovers(api.MapGroup("/covers").RequireAuthorization());
         CoverEndpoints.MapCopyCovers(api.MapGroup("/copies").RequireAuthorization());
         AdminInvitationEndpoints.Map(api.MapGroup("/admin/invitations").RequireAuthorization(Policies.CanAdmin));
+        AdminLibraryEndpoints.Map(api.MapGroup("/admin/libraries").RequireAuthorization(Policies.CanAdmin));
         AdminUserEndpoints.Map(api.MapGroup("/admin/users").RequireAuthorization(Policies.CanAdmin));
     }
 }

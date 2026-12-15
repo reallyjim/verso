@@ -243,7 +243,7 @@ public class CoverApiTests(PostgresDatabase database) : ApiTestBase(database)
         var admin = await AdminClientAsync();
         var editionId = EditionIdOf(await LookupHobbitAsync(admin));
         await WaitForCoverAsync(admin, editionId);
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
         var anonymous = await AnonymousClientAsync();
 
         Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/editions/{editionId}/cover/refresh", content: null)).StatusCode); // no copy yet
@@ -338,7 +338,7 @@ public class CoverApiTests(PostgresDatabase database) : ApiTestBase(database)
     {
         var admin = await AdminClientAsync();
         var id = (await BookApiTests.CreateAsync(admin, BookApiTests.NewBook())).GetProperty("id").GetString();
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
 
         Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsync($"/api/copies/{id}/cover", Upload(TestImages.Make(50, 50)))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await member.DeleteAsync($"/api/copies/{id}/cover")).StatusCode);

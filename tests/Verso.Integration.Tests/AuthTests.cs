@@ -28,9 +28,13 @@ public class AuthTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
-    public async Task The_bootstrap_admin_gets_a_library()
+    public async Task The_bootstrap_admin_gets_a_library_and_belongs_to_it()
     {
         await AdminClientAsync();
+
+        Assert.Equal([1L], await QueryAsync<long>(
+            "SELECT count(*) FROM library_memberships m JOIN users u ON u.id = m.user_id JOIN libraries l ON l.id = m.library_id "
+            + "WHERE u.email = $1 AND l.owner_user_id = u.id", VersoApiFactory.AdminEmail));
 
         Assert.Equal([1L], await QueryAsync<long>(
             "SELECT count(*) FROM libraries l JOIN users u ON u.id = l.owner_user_id WHERE u.email = $1", VersoApiFactory.AdminEmail));

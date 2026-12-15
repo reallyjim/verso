@@ -25,6 +25,13 @@ export const inviteSchema = z.object({
 
 export type InviteValues = z.infer<typeof inviteSchema>
 
+/** The new-library form (docs/SPEC.md 5.1): just a name, at most as long as the API allows. */
+export const libraryNameSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Use at most 100 characters.'),
+})
+
+export type LibraryNameValues = z.infer<typeof libraryNameSchema>
+
 /**
  * The admin lists' page number from the URL (`?page=2`). Like the library's view state, it is parsed, and
  * anything that is not a whole number from 1 up means page 1.

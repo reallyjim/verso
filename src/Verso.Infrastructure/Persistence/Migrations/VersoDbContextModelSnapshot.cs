@@ -219,6 +219,10 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("invited_by_user_id");
 
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
@@ -250,6 +254,9 @@ namespace Verso.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("InvitedByUserId")
                         .HasDatabaseName("ix_invitations_invited_by_user_id");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_invitations_library_id");
 
                     b.HasIndex("TokenHash")
                         .IsUnique()
@@ -677,6 +684,29 @@ namespace Verso.Infrastructure.Persistence.Migrations
                     b.ToTable("libraries", (string)null);
                 });
 
+            modelBuilder.Entity("Verso.Domain.Libraries.LibraryMembership", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_library_memberships");
+
+                    b.HasIndex("LibraryId")
+                        .HasDatabaseName("ix_library_memberships_library_id");
+
+                    b.ToTable("library_memberships", (string)null);
+                });
+
             modelBuilder.Entity("Verso.Domain.Libraries.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -876,6 +906,13 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_invitations_users_invited_by_user_id");
+
+                    b.HasOne("Verso.Domain.Libraries.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_invitations_libraries_library_id");
                 });
 
             modelBuilder.Entity("Verso.Domain.Catalog.EditionContributor", b =>
@@ -947,6 +984,23 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_libraries_users_owner_user_id");
+                });
+
+            modelBuilder.Entity("Verso.Domain.Libraries.LibraryMembership", b =>
+                {
+                    b.HasOne("Verso.Domain.Libraries.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_memberships_libraries_library_id");
+
+                    b.HasOne("Verso.Infrastructure.Identity.VersoUser", null)
+                        .WithOne()
+                        .HasForeignKey("Verso.Domain.Libraries.LibraryMembership", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_library_memberships_users_user_id");
                 });
 
             modelBuilder.Entity("Verso.Domain.Libraries.Tag", b =>

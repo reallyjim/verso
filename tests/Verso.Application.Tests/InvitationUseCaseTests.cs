@@ -13,10 +13,11 @@ public class InvitationUseCaseTests
     private readonly FakeLibraries _libraries = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentUser _admin = new();
+    private readonly FakeCurrentLibraryOfUser _adminLibrary = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly AppUrls _urls = new(new Uri("http://verso.local:8080"));
 
-    private CreateInvitation Create() => new(_invitations, _accounts, _admin, _unitOfWork, _urls, _time);
+    private CreateInvitation Create() => new(_invitations, _accounts, _admin, _adminLibrary, _unitOfWork, _urls, _time);
 
     private AcceptInvitation Accept() => new(_invitations, _accounts, _libraries, _unitOfWork, _time);
 
@@ -67,7 +68,11 @@ public class InvitationUseCaseTests
 
         var user = Assert.Single(_accounts.Users);
         Assert.Equal((userId, "friend@example.com", UserRole.Admin, false), user);
-        Assert.Equal(userId, Assert.Single(_libraries.All).OwnerUserId);
+        // The new account joins the inviting admin's library; it does not get a library of its own.
+        Assert.Empty(_libraries.All);
+        var membership = Assert.Single(_libraries.Memberships);
+        Assert.Equal(userId, membership.UserId);
+        Assert.Equal(_adminLibrary.LibraryId, membership.LibraryId);
         Assert.Equal(InvitationStatus.Accepted, _invitations.All[0].StatusAt(_time.GetUtcNow()));
     }
 

@@ -176,7 +176,7 @@ public class ExportApiTests(PostgresDatabase database) : ApiTestBase(database)
     public async Task Each_library_exports_only_its_own_copies()
     {
         var admin = await AdminClientAsync();
-        var member = await AcceptInviteAsync(await InviteAsync(admin, "reader@verso.test"));
+        var member = await AcceptInviteInAnotherLibraryAsync(admin, "reader@verso.test");
         var created = await BookApiTests.CreateAsync(admin, Book("Admin's Book", tags: ["Private tag"]));
         await BookApiTests.CreateAsync(member, new { editionId = created.GetProperty("edition").GetProperty("id").GetString(), copy = new { tags = new[] { "Mine" } } });
 

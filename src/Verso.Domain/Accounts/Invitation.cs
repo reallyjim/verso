@@ -42,6 +42,9 @@ public sealed class Invitation
 
     public Guid InvitedByUserId { get; private set; }
 
+    /// <summary>The library the new account joins: the inviting admin's library when the invitation was made.</summary>
+    public Guid LibraryId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset ExpiresAt { get; private set; }
@@ -57,7 +60,7 @@ public sealed class Invitation
     /// it cannot be recovered later.
     /// </summary>
     public static (Invitation Invitation, string Token) Create(
-        string email, UserRole role, Guid invitedByUserId, DateTimeOffset now, TimeSpan? lifetime = null)
+        string email, UserRole role, Guid invitedByUserId, Guid libraryId, DateTimeOffset now, TimeSpan? lifetime = null)
     {
         // 32 random bytes = 256 bits, URL-safe base64 so it can go in a query string as is.
         var token = Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
@@ -68,6 +71,7 @@ public sealed class Invitation
             TokenHash = HashToken(token),
             Role = role,
             InvitedByUserId = invitedByUserId,
+            LibraryId = libraryId,
             CreatedAt = now,
             ExpiresAt = now + (lifetime ?? DefaultLifetime),
         };

@@ -4,12 +4,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { useMoveUser } from '@/features/admin/hooks/useLibraries'
 import { useChangeUserRole, useDisableUser, useEnableUser } from '@/features/admin/hooks/useUsers'
 import { formatDate, roleLabels } from '@/features/admin/schemas'
 import { toast } from '@/lib/toast'
 
 type UserSummary = components['schemas']['UserSummary']
 type UserRole = components['schemas']['UserRole']
+type LibrarySummary = components['schemas']['LibrarySummary']
 
 const userRoles: UserRole[] = ['Viewer', 'Member', 'Admin']
 
@@ -17,15 +19,18 @@ interface UserTableProps {
   users: UserSummary[]
   /** The signed-in admin, who cannot disable their own account. */
   currentUserId: string
+  /** The libraries a user can be moved to. */
+  libraries: LibrarySummary[]
 }
 
-export function UserTable({ users, currentUserId }: UserTableProps) {
+export function UserTable({ users, currentUserId, libraries }: UserTableProps) {
   return (
     <Table aria-label="Users">
       <TableHeader>
         <TableRow>
           <TableHead>Email</TableHead>
           <TableHead>Role</TableHead>
+          <TableHead>Library</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Joined</TableHead>
           <TableHead>
@@ -46,6 +51,13 @@ export function UserTable({ users, currentUserId }: UserTableProps) {
             </TableCell>
             <TableCell>
               {user.id === currentUserId ? roleLabels[user.role] : <RoleSelect user={user} />}
+            </TableCell>
+            <TableCell>
+              {user.id === currentUserId ? (
+                (user.libraryName ?? '—')
+              ) : (
+                <LibrarySelect user={user} libraries={libraries} />
+              )}
             </TableCell>
             <TableCell>
               {user.disabledAt ? (
@@ -101,6 +113,43 @@ function RoleSelect({ user }: { user: UserSummary }) {
       {userRoles.map((role) => (
         <NativeSelectOption key={role} value={role}>
           {roleLabels[role]}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  )
+}
+
+/** Moves one user to another library, the same way RoleSelect changes a role: the saved value comes back from the server. */
+function LibrarySelect({ user, libraries }: { user: UserSummary; libraries: LibrarySummary[] }) {
+  const move = useMoveUser()
+
+  return (
+    <NativeSelect
+      size="sm"
+      aria-label={`Library for ${user.email}`}
+      value={user.libraryId ?? ''}
+      disabled={move.isPending}
+      onChange={(event) => {
+        const libraryId = event.target.value
+        const name = libraries.find((library) => library.id === libraryId)?.name ?? 'the library'
+        move.mutate(
+          { id: user.id, libraryId },
+          {
+            onSuccess: () => toast({ title: 'User moved', description: `${user.email} is now in ${name}.` }),
+            onError: (error) =>
+              toast({ variant: 'destructive', title: 'Could not move the user', description: error.message }),
+          },
+        )
+      }}
+    >
+      {user.libraryId === null && (
+        <NativeSelectOption value="" disabled>
+          No library
+        </NativeSelectOption>
+      )}
+      {libraries.map((library) => (
+        <NativeSelectOption key={library.id} value={library.id}>
+          {library.name}
         </NativeSelectOption>
       ))}
     </NativeSelect>

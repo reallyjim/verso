@@ -45,7 +45,8 @@ public interface IUserAccounts
 
 /// <summary>An account as the admin pages list it. A disabled user cannot sign in.</summary>
 public sealed record UserSummary(
-    Guid Id, string Email, UserRole Role, DateTimeOffset CreatedAt, DateTimeOffset? DisabledAt, bool MustChangePassword);
+    Guid Id, string Email, UserRole Role, DateTimeOffset CreatedAt, DateTimeOffset? DisabledAt, bool MustChangePassword,
+    Guid? LibraryId, string? LibraryName);
 
 /// <summary>The signed-in user, for use cases that record who did something.</summary>
 public interface ICurrentUser

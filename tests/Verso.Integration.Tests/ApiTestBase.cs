@@ -94,6 +94,21 @@ public abstract class ApiTestBase(PostgresDatabase database) : IAsyncLifetime
         return client;
     }
 
+    /// <summary>
+    /// Invites someone, who accepts and is then moved to a new library of their own, so tests can check that
+    /// two libraries never see each other's data. (An invited user normally joins the admin's library.)
+    /// </summary>
+    protected async Task<HttpClient> AcceptInviteInAnotherLibraryAsync(HttpClient admin, string email, string password = "member-password-789")
+    {
+        var client = await AcceptInviteAsync(await InviteAsync(admin, email), password);
+        var library = await ReadJsonAsync(await admin.PostAsJsonAsync("/api/admin/libraries", new { name = $"Library of {email}" }));
+        var users = (await ReadJsonAsync(await admin.GetAsync("/api/admin/users"))).GetProperty("items").EnumerateArray();
+        var id = users.Single(u => u.GetProperty("email").GetString() == email).GetProperty("id").GetString();
+        var moved = await admin.PutAsJsonAsync($"/api/admin/users/{id}/library", new { libraryId = library.GetProperty("id").GetString() });
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        return client;
+    }
+
     /// <summary>Runs SQL on this test's own database.</summary>
     /// <summary>
     /// The cover is looked up in the background (docs/SPEC.md 10.3), so a test waits for the edition to leave

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Libraries;
 using Verso.Application.Attention;
 using Verso.Application.Books;
 using Verso.Application.Covers;
@@ -24,6 +25,9 @@ public static class ApplicationRegistration
         services.AddScoped<ListUsers>();
         services.AddScoped<DisableUser>();
         services.AddScoped<ChangeUserRole>();
+        services.AddScoped<ListLibraries>();
+        services.AddScoped<CreateLibrary>();
+        services.AddScoped<MoveUserToLibrary>();
         services.AddScoped<EnableUser>();
 
         services.AddScoped<EditionWriter>();
