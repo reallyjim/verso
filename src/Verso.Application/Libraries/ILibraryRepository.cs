@@ -16,7 +16,8 @@ public interface ILibraryRepository
     /// <summary>Every library, ordered by name, with how many users belong to each.</summary>
     Task<IReadOnlyList<LibrarySummary>> ListAsync(CancellationToken cancellationToken);
 
-    Task<bool> NameInUseAsync(string name, CancellationToken cancellationToken);
+    /// <summary>Whether a library has this name (ignoring case), other than the one with <paramref name="exceptId"/>.</summary>
+    Task<bool> NameInUseAsync(string name, Guid? exceptId, CancellationToken cancellationToken);
 }
 
 public sealed record LibrarySummary(Guid Id, string Name, int Members, DateTimeOffset CreatedAt);

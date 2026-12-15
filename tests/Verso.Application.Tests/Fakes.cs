@@ -99,8 +99,8 @@ internal sealed class FakeLibraries : ILibraryRepository
         Task.FromResult<IReadOnlyList<LibrarySummary>>(All
             .Select(l => new LibrarySummary(l.Id, l.Name, Memberships.Count(m => m.LibraryId == l.Id), l.CreatedAt)).ToList());
 
-    public Task<bool> NameInUseAsync(string name, CancellationToken cancellationToken) =>
-        Task.FromResult(All.Any(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)));
+    public Task<bool> NameInUseAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
+        Task.FromResult(All.Any(l => l.Id != exceptId && string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)));
 }
 
 internal sealed class FakeCurrentLibraryOfUser(Guid? libraryId = null) : ICurrentLibrary

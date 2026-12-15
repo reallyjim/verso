@@ -549,6 +549,16 @@ Each card's rows are a separate query with `enabled: open`, so a closed card mak
 ### An expandable section: `aria-expanded`
 A card's header is a `<button>` inside the `<h2>` with `aria-expanded` and `aria-controls`, the standard accessible pattern for an accordion; no component library is needed for something this small. The open state is not `useState` but the URL, so a reload keeps the card open. Docs: [Accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/). Demonstrated in `client/src/features/attention/components/AttentionCard.tsx`.
 
+### An inline edit form that exists only while editing: `LibraryRow`
+Instead of one always-present form, each library row swaps its name for a `<RenameLibraryForm>` while a
+`useState` flag says it is open, and the form is unmounted on Save or Cancel. Because React Hook Form reads
+`defaultValues` only when the form mounts, every time the form opens it starts from the library's *current*
+name, with no `useEffect` to reset it (think of a modal dialog that is constructed fresh each time it is
+shown). The flag is ephemeral UI state, so it stays out of the URL; the name itself comes from the query and
+the mutation invalidates the library and user lists. Docs:
+[Preserving and resetting state](https://react.dev/learn/preserving-and-resetting-state). Demonstrated in
+`client/src/features/admin/components/LibrarySection.tsx`.
+
 ### Overriding a default for one query: `staleTime: 0`
 The app's `QueryClient` treats data as fresh for 30 seconds, so reopening a page inside that window shows the
 cached result without asking the server (think of it as an output cache with a 30 second duration). The

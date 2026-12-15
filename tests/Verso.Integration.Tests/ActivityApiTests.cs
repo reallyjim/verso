@@ -281,6 +281,23 @@ public class ActivityApiTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task Renaming_a_library_is_recorded_with_the_old_and_new_name_but_a_no_op_is_not()
+    {
+        var admin = await AdminClientAsync();
+        var library = await ReadJsonAsync(await admin.PostAsJsonAsync("/api/admin/libraries", new { name = "Office" }));
+        var url = $"/api/admin/libraries/{library.GetProperty("id").GetString()}";
+        await admin.PutAsJsonAsync(url, new { name = "Studio" });
+        await admin.PutAsJsonAsync(url, new { name = "Studio" });
+        await admin.PutAsJsonAsync(url, new { name = "Studio" });
+
+        var renamed = (await EntriesAsync(admin)).Where(e => e.GetProperty("action").GetString() == "LibraryRenamed").ToArray();
+
+        var entry = Assert.Single(renamed);
+        Assert.Equal("Renamed the library 'Office' to 'Studio'", entry.GetProperty("summary").GetString());
+        Assert.Equal("Library", entry.GetProperty("entityType").GetString());
+    }
+
+    [Fact]
     public async Task The_automatic_purge_is_recorded_as_System_with_one_entry_per_library()
     {
         var admin = await AdminClientAsync();

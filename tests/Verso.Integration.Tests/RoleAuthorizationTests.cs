@@ -105,6 +105,8 @@ public class RoleAuthorizationTests(PostgresDatabase database) : ApiTestBase(dat
         Assert.Equal(HttpStatusCode.Forbidden,
             (await client.PostAsJsonAsync("/api/admin/libraries", new { name = "Office" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PutAsJsonAsync($"/api/admin/libraries/{Id}", new { name = "Office" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
             (await client.PutAsJsonAsync($"/api/admin/users/{Id}/library", new { libraryId = Id })).StatusCode);
     }
 

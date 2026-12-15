@@ -63,6 +63,60 @@ public class LibraryApiTests(PostgresDatabase database) : ApiTestBase(database)
         Assert.True((await ReadJsonAsync(duplicate)).GetProperty("errors").TryGetProperty("name", out _));
     }
 
+    private static Task<HttpResponseMessage> RenameAsync(HttpClient admin, string libraryId, string name) =>
+        admin.PutAsJsonAsync($"/api/admin/libraries/{libraryId}", new { name });
+
+    [Fact]
+    public async Task An_admin_can_rename_a_library_and_the_new_name_shows_in_both_lists()
+    {
+        var admin = await AdminClientAsync();
+        var member = await AcceptInviteAsync(await InviteAsync(admin, MemberEmail));
+        var libraryId = (await ReadJsonAsync(await admin.GetAsync("/api/admin/libraries"))).EnumerateArray().Single().GetProperty("id").GetString()!;
+
+        var response = await RenameAsync(admin, libraryId, "  Family  ");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var renamed = await ReadJsonAsync(response);
+        Assert.Equal("Family", renamed.GetProperty("name").GetString());
+        Assert.Equal(2, renamed.GetProperty("members").GetInt32());
+        var libraries = (await ReadJsonAsync(await admin.GetAsync("/api/admin/libraries"))).EnumerateArray().ToArray();
+        Assert.Equal(["Family"], libraries.Select(l => l.GetProperty("name").GetString()));
+        var users = (await ReadJsonAsync(await admin.GetAsync("/api/admin/users"))).GetProperty("items").EnumerateArray().ToArray();
+        Assert.All(users, u => Assert.Equal("Family", u.GetProperty("libraryName").GetString()));
+        // Members stay signed in and keep working.
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/copies")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_rename_needs_a_name_that_is_not_taken_by_another_library()
+    {
+        var admin = await AdminClientAsync();
+        await CreateLibraryAsync(admin, "Office");
+        var homeId = (await ReadJsonAsync(await admin.GetAsync("/api/admin/libraries"))).EnumerateArray()
+            .Single(l => l.GetProperty("name").GetString() == "My library").GetProperty("id").GetString()!;
+
+        var blank = await RenameAsync(admin, homeId, " ");
+        var tooLong = await RenameAsync(admin, homeId, new string('x', 101));
+        var duplicate = await RenameAsync(admin, homeId, "OFFICE");
+        var sameNameOtherCase = await RenameAsync(admin, homeId, "MY LIBRARY");
+        var unchanged = await RenameAsync(admin, homeId, "MY LIBRARY");
+
+        Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+        Assert.True((await ReadJsonAsync(duplicate)).GetProperty("errors").TryGetProperty("name", out _));
+        Assert.Equal(HttpStatusCode.OK, sameNameOtherCase.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
+    }
+
+    [Fact]
+    public async Task Renaming_an_unknown_library_is_not_found()
+    {
+        var admin = await AdminClientAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await RenameAsync(admin, Guid.NewGuid().ToString(), "Family")).StatusCode);
+    }
+
     [Fact]
     public async Task An_invited_user_joins_the_admins_library_and_sees_its_books()
     {

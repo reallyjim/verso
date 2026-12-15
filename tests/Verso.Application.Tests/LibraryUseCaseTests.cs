@@ -82,4 +82,63 @@ public class LibraryUseCaseTests
         await Assert.ThrowsAsync<NotFoundException>(() => MoveAsync(Guid.NewGuid(), to.Id));
         await Assert.ThrowsAsync<NotFoundException>(() => MoveAsync(userId, Guid.NewGuid()));
     }
+
+    private Task<LibrarySummary> RenameAsync(Guid libraryId, string? name) =>
+        new RenameLibrary(_libraries, _activity, _unitOfWork).HandleAsync(libraryId, name, CancellationToken.None);
+
+    [Fact]
+    public async Task Renaming_a_library_saves_the_new_name_and_records_it()
+    {
+        var (_, from, _) = await UserInTwoLibrariesAsync();
+
+        var renamed = await RenameAsync(from.Id, "  Family  ");
+
+        Assert.Equal("Family", renamed.Name);
+        Assert.Equal(1, renamed.Members);
+        Assert.Equal("Family", from.Name);
+        Assert.Equal(1, _unitOfWork.Saves);
+        var record = Assert.Single(_activity.Records);
+        Assert.Equal("Renamed the library 'Home' to 'Family'", record.Summary);
+    }
+
+    [Fact]
+    public async Task A_library_can_change_only_the_capitalisation_of_its_own_name()
+    {
+        var (_, from, _) = await UserInTwoLibrariesAsync();
+
+        var renamed = await RenameAsync(from.Id, "HOME");
+
+        Assert.Equal("HOME", renamed.Name);
+        Assert.Equal(1, _unitOfWork.Saves);
+    }
+
+    [Fact]
+    public async Task Renaming_to_the_same_name_changes_nothing_and_writes_no_entry()
+    {
+        var (_, from, _) = await UserInTwoLibrariesAsync();
+
+        await RenameAsync(from.Id, "Home");
+
+        Assert.Equal(0, _unitOfWork.Saves);
+        Assert.Empty(_activity.Records);
+    }
+
+    [Fact]
+    public async Task A_new_name_must_be_present_and_not_used_by_another_library()
+    {
+        var (_, from, _) = await UserInTwoLibrariesAsync();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => RenameAsync(from.Id, " "));
+        await Assert.ThrowsAnyAsync<Exception>(() => RenameAsync(from.Id, new string('x', 101)));
+        var taken = await Assert.ThrowsAsync<ValidationFailedException>(() => RenameAsync(from.Id, "office"));
+        Assert.Contains("name", taken.Errors.Keys);
+        Assert.Equal(0, _unitOfWork.Saves);
+        Assert.Empty(_activity.Records);
+    }
+
+    [Fact]
+    public async Task Renaming_an_unknown_library_is_not_found()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => RenameAsync(Guid.NewGuid(), "Family"));
+    }
 }

@@ -59,6 +59,21 @@ function usersApi(users: UserSummary[]) {
       libraries.push(created)
       return HttpResponse.json(created, { status: 201 })
     }),
+    http.put('*/api/admin/libraries/:id', async ({ params, request }) => {
+      const { name } = (await request.json()) as { name: string }
+      const library = libraries.find((l) => l.id === params.id)
+      if (!library) return problem(404, { title: 'Not found.' })
+      if (libraries.some((l) => l.id !== library.id && l.name.toLowerCase() === name.toLowerCase()))
+        return problem(400, {
+          title: 'Validation failed',
+          errors: { name: ['A library with this name already exists.'] },
+        })
+      library.name = name
+      for (const user of state.values()) {
+        if (user.libraryId === library.id) state.set(user.id, { ...user, libraryName: name })
+      }
+      return HttpResponse.json(library)
+    }),
     http.put('*/api/admin/users/:id/library', async ({ params, request }) => {
       const user = state.get(String(params.id))
       const { libraryId } = (await request.json()) as { libraryId: string }
@@ -234,5 +249,48 @@ describe('AdminUsersPage', () => {
     await user.type(within(form).getByLabelText('Library name'), 'Cabin')
     await user.click(within(form).getByRole('button', { name: 'Add library' }))
     expect(await screen.findByText('Library created')).toBeInTheDocument()
+  })
+
+  it('renames a library, showing the server’s message for a taken name, and updates the users table', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rename Office' }))
+    const form = screen.getByRole('form', { name: 'Rename Office' })
+    expect(within(form).getByLabelText('New name')).toHaveValue('Office')
+
+    await user.clear(within(form).getByLabelText('New name'))
+    await user.type(within(form).getByLabelText('New name'), 'my library')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('A library with this name already exists.')).toBeInTheDocument()
+
+    await user.clear(within(form).getByLabelText('New name'))
+    await user.type(within(form).getByLabelText('New name'), 'Studio')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Library renamed')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Rename Studio' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: /^Rename/ })).not.toBeInTheDocument()
+  })
+
+  it('shows a renamed library in the users table and lets you cancel a rename', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rename My library' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('form', { name: 'Rename My library' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Rename My library' }))
+    const form = screen.getByRole('form', { name: 'Rename My library' })
+    await user.clear(within(form).getByLabelText('New name'))
+    await user.type(within(form).getByLabelText('New name'), 'Family')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('button', { name: 'Rename Family' })).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Library for reader@verso.test' })).toHaveDisplayValue(
+      'Family',
+    )
   })
 })

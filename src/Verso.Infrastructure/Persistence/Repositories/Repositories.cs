@@ -52,8 +52,8 @@ internal sealed class LibraryRepository(VersoDbContext db) : ILibraryRepository
                 l.Id, l.Name, db.LibraryMemberships.Count(m => m.LibraryId == l.Id), l.CreatedAt))
             .ToListAsync(cancellationToken);
 
-    public Task<bool> NameInUseAsync(string name, CancellationToken cancellationToken) =>
-        db.Libraries.AnyAsync(l => l.Name.ToLower() == name.ToLower(), cancellationToken);
+    public Task<bool> NameInUseAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
+        db.Libraries.AnyAsync(l => l.Name.ToLower() == name.ToLower() && l.Id != exceptId, cancellationToken);
 }
 
 internal sealed class UnitOfWork(VersoDbContext db) : IUnitOfWork

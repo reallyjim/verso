@@ -516,6 +516,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/libraries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameLibrary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -608,7 +624,7 @@ export interface components {
             password: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "UserMovedToLibrary" | "ActivityPurged";
         ActivityDetails: {
             changes?: components["schemas"]["FieldChange"][];
             /** Format: int32 */
@@ -1083,6 +1099,9 @@ export interface components {
         };
         /** @enum {unknown} */
         ReadingStatus: "Unread" | "Reading" | "Read" | "DidNotFinish";
+        RenameLibraryRequest: {
+            name: string;
+        };
         /** @enum {unknown} */
         SortDirection: "Asc" | "Desc" | null;
         /** Format: binary */
@@ -2972,6 +2991,68 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameLibraryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

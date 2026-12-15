@@ -6,12 +6,15 @@ import { FormAlert } from '@/components/shared/FormAlert'
 import { TextField } from '@/components/shared/TextField'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup } from '@/components/ui/field'
-import { useCreateLibrary, useLibraryList } from '@/features/admin/hooks/useLibraries'
+import { useCreateLibrary, useLibraryList, useRenameLibrary } from '@/features/admin/hooks/useLibraries'
 import { libraryNameSchema, type LibraryNameValues } from '@/features/admin/schemas'
 import { applyServerErrors } from '@/lib/form-errors'
 import { toast } from '@/lib/toast'
+import type { components } from '@/api/generated/schema'
 
-/** The libraries and a form to add one (docs/SPEC.md 5.1). Users are moved between them in the table above. */
+type Library = components['schemas']['LibrarySummary']
+
+/** The libraries, a way to rename each, and a form to add one (docs/SPEC.md 5.1). Users are moved between them in the table above. */
 export function LibrarySection() {
   const libraries = useLibraryList()
 
@@ -33,17 +36,93 @@ export function LibrarySection() {
       ) : (
         <ul className="divide-y rounded-lg border">
           {libraries.data.map((library) => (
-            <li key={library.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
-              <span className="font-medium">{library.name}</span>
-              <span className="text-muted-foreground">
-                {library.members} {library.members === 1 ? 'member' : 'members'}
-              </span>
-            </li>
+            <LibraryRow key={library.id} library={library} />
           ))}
         </ul>
       )}
       <NewLibraryForm />
     </section>
+  )
+}
+
+/** One library: its name and member count, with a Rename button that swaps the name for an inline form. */
+function LibraryRow({ library }: { library: Library }) {
+  // Ephemeral UI state (is the form open?) is plain useState; the name itself comes from the query.
+  const [renaming, setRenaming] = useState(false)
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+      {renaming ? (
+        <RenameLibraryForm library={library} onDone={() => setRenaming(false)} />
+      ) : (
+        <>
+          <span className="font-medium">{library.name}</span>
+          <span className="flex items-center gap-3">
+            <span className="text-muted-foreground">
+              {library.members} {library.members === 1 ? 'member' : 'members'}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`Rename ${library.name}`}
+              onClick={() => setRenaming(true)}
+            >
+              Rename
+            </Button>
+          </span>
+        </>
+      )}
+    </li>
+  )
+}
+
+function RenameLibraryForm({ library, onDone }: { library: Library; onDone: () => void }) {
+  // defaultValues seeds the input once, when the form mounts. Because the form only exists while renaming,
+  // each time it opens it starts from the library's current name, with no effect needed to sync it.
+  const form = useForm<LibraryNameValues>({
+    resolver: zodResolver(libraryNameSchema),
+    defaultValues: { name: library.name },
+  })
+  const rename = useRenameLibrary()
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const onSubmit = form.handleSubmit((values) => {
+    setFormError(null)
+    rename.mutate(
+      { id: library.id, name: values.name },
+      {
+        onSuccess: (renamed) => {
+          onDone()
+          toast({ title: 'Library renamed', description: renamed.name })
+        },
+        onError: (error) => setFormError(applyServerErrors(error, form.setError, ['name'])),
+      },
+    )
+  })
+
+  return (
+    <form
+      aria-label={`Rename ${library.name}`}
+      noValidate
+      onSubmit={(event) => void onSubmit(event)}
+      className="w-full"
+    >
+      <FieldGroup>
+        <FormAlert message={formError} />
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_auto] sm:items-end">
+          <TextField form={form} name="name" label="New name" autoComplete="off" />
+          <Field orientation="horizontal">
+            <Button type="submit" size="sm" disabled={rename.isPending}>
+              {rename.isPending ? 'Saving…' : 'Save'}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onDone}>
+              Cancel
+            </Button>
+          </Field>
+        </div>
+      </FieldGroup>
+    </form>
   )
 }
 

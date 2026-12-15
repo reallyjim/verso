@@ -19,6 +19,23 @@ export function useCreateLibrary() {
 }
 
 /**
+ * Renames a library (PUT /api/admin/libraries/{id}). The name appears in the libraries list and in every
+ * user's "library" column, so both lists are refetched.
+ */
+export function useRenameLibrary() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      unwrap(api.PUT('/api/admin/libraries/{id}', { params: { path: { id } }, body: { name } })),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: userKeys.all }),
+      ]),
+  })
+}
+
+/**
  * Moves a user to another library (PUT /api/admin/users/{id}/library). It applies on their next request.
  * Both lists change: each user's library column, and the member counts.
  */

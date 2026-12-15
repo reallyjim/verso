@@ -4,7 +4,7 @@
 
 **Verso** is a web application for cataloguing a personal book library. A user adds books manually or by ISBN lookup, records details about the physical copy they own (condition, location, signed status), and searches and filters the collection.
 
-The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **shared-library application**: one library that everyone with an account belongs to, accounts by invitation only, each person being an Admin, a Member or a Viewer of that library (section 7). It supports **more than one library** (for example for another household): an admin can create libraries and move a user from one to another (sections 5.1 and 7). Each user belongs to exactly one library at a time, and there is no library switcher.
+The application is a **React single-page app (SPA)** talking to an **ASP.NET Core JSON API** backed by **PostgreSQL**. It is a **shared-library application**: one library that everyone with an account belongs to, accounts by invitation only, each person being an Admin, a Member or a Viewer of that library (section 7). It supports **more than one library** (for example for another household): an admin can create and rename libraries and move a user from one to another (sections 5.1 and 7). Each user belongs to exactly one library at a time, and there is no library switcher.
 
 The developer is the sole maintainer, is an experienced C#/.NET developer, and is new to React. The spec therefore favors few dependencies, strong conventions, generated code over hand-written glue, and includes learning notes (section 19).
 
@@ -105,7 +105,7 @@ Dependency rule (backend): Api → Application → Domain; Infrastructure → Ap
 
 **Library** (aggregate root)
 - `LibraryId`, `Name`, `OwnerUserId`, `CreatedAt`
-- The first **Library** is created together with the first admin at bootstrap (`OwnerUserId` is that admin). An admin can create more (a unique name, case ignored). Every account created later joins the **inviting admin's library** through an invitation; no one gets a personal library. All user-facing data hangs off a library.
+- The first **Library** is created together with the first admin at bootstrap (`OwnerUserId` is that admin). An admin can create more (a unique name, case ignored) and rename any library (same rules; changing only the capitalisation of its own name is allowed, and nothing else in the app holds the name, so members stay signed in and see the new name on their next page load). Every account created later joins the **inviting admin's library** through an invitation; no one gets a personal library. All user-facing data hangs off a library.
 - `LibraryMembership`: `LibraryId`, `UserId` (the key: a user has exactly one membership), `JoinedAt`. Moving a user to another library changes their membership; the copies and tags they added belong to the library, not to them, so they stay where they are. The current library for a request is found through the signed-in user's membership, so adding libraries later means allowing more memberships, not rewriting every query. In v1 the user's role (section 7) applies to this one library; when more libraries arrive the role should move onto the membership (section 20).
 
 **Edition** (aggregate root, shared catalog, not library-scoped)
@@ -197,7 +197,7 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
 - **First-run bootstrap:** if no users exist at startup, create an Admin from `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD`. Require a password change at first login. Ignore these variables once any user exists.
 - **Invitations:** an admin enters an email address and chooses a role (`Admin`, `Member` or `Viewer`). The system creates an `Invitation`, for the admin's library, with a single-use, expiring token (default 7 days; only the hash is stored). The admin page shows a copyable invite link (`{APP_BASE_URL}/accept-invite?token=...`). Sending email is out of scope for v1, but the design should allow an `IEmailSender` to be added. The invitee opens the link, sets a password, and gets an account in that library with the chosen role. No personal library is created.
 - **Moving a user.** An admin chooses another library for a user (`PUT /api/admin/users/{id}/library`). It takes effect on the user's **next request** and they stay signed in: the per-request check that reads the role (above) also reads the membership, and replaces the library in the sign-in cookie when it differs. Moving a user into the library they are already in changes nothing. Admin pages are not scoped to a library: the user list shows every account with its library, and an admin can move any user (including, through the API, themselves; the page shows an admin's own library as text).
-- Admin capabilities: list users with their library, change a user's role, move a user to another library, create and list libraries, list and revoke pending invitations, disable or enable a user. Admins cannot delete, disable or demote the last remaining admin.
+- Admin capabilities: list users with their library, change a user's role, move a user to another library, create, rename and list libraries, list and revoke pending invitations, disable or enable a user. Admins cannot delete, disable or demote the last remaining admin.
 - All API endpoints except login, accept-invite (and its token check) and `/healthz` require authentication. Admin endpoints require the `Admin` role.
 
 ## 8. ISBN Lookup
@@ -374,7 +374,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
-| Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name and member count), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name and member count), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/libraries/{id}` (body: `{ name }`; renames; 400 for a blank, over-long or taken name, 404 for an unknown library; returns the library with its member count), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
 
 **Permissions.**
@@ -553,7 +553,7 @@ A record of changes so an Admin can see who did what and when. Visible to **Admi
 | Photos | a copy's own photo uploaded or removed |
 | Automatic purge | one summary entry per run ("Purged 3 copies from the Trash") |
 | Export | who exported, the format and the number of rows |
-| Users, invitations and libraries | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap; library created; user moved to another library |
+| Users, invitations and libraries | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap; library created or renamed (old and new name in the details; saving the same name writes nothing); user moved to another library |
 | Retention | each run of the retention job that removes entries, one System entry per library it removed from |
 
 **System actions.** Automatic actions have no signed-in user: the automatic Trash purge, the activity-log retention job and the first-admin bootstrap. They are recorded with no user (`UserId` and `UserEmail` null) and shown as **System** on the page and in the user filter. Cover lookups done automatically by the cover worker are not recorded.

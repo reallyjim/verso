@@ -5,7 +5,9 @@ namespace Verso.Api.Endpoints;
 
 public sealed record CreateLibraryRequest(string Name);
 
-/// <summary>/api/admin/libraries: admins list libraries and create new ones (docs/SPEC.md 5.1 and 11.2).</summary>
+public sealed record RenameLibraryRequest(string Name);
+
+/// <summary>/api/admin/libraries: admins list, create and rename libraries (docs/SPEC.md 5.1 and 11.2).</summary>
 public static class AdminLibraryEndpoints
 {
     public static void Map(RouteGroupBuilder group)
@@ -16,6 +18,9 @@ public static class AdminLibraryEndpoints
         group.MapGet("/", List).WithName("ListLibraries");
         group.MapPost("/", Create).WithName("CreateLibrary")
             .ProducesValidationProblem();
+        group.MapPut("/{id:guid}", Rename).WithName("RenameLibrary")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static async Task<Ok<IReadOnlyList<LibrarySummary>>> List(ListLibraries listLibraries, CancellationToken cancellationToken) =>
@@ -27,4 +32,8 @@ public static class AdminLibraryEndpoints
         var library = await createLibrary.HandleAsync(request.Name, cancellationToken);
         return TypedResults.Created($"/api/admin/libraries/{library.Id}", library);
     }
+
+    private static async Task<Ok<LibrarySummary>> Rename(
+        Guid id, RenameLibraryRequest request, RenameLibrary renameLibrary, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await renameLibrary.HandleAsync(id, request.Name, cancellationToken));
 }

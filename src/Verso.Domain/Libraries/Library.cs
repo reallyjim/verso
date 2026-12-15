@@ -41,5 +41,16 @@ public sealed class Library
         };
     }
 
-    public void Rename(string name) => Name = Guard.Required(name, "name", NameMaxLength);
+    /// <summary>Gives the library a new name. Returns false, changing nothing, when the name is already this one exactly.</summary>
+    public bool Rename(string name)
+    {
+        var trimmed = Guard.Required(name, "name", NameMaxLength);
+        if (trimmed == Name)
+        {
+            return false;
+        }
+
+        Name = trimmed;
+        return true;
+    }
 }

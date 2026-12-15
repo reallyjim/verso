@@ -16,3 +16,22 @@ test('an admin adds a library and sees it listed', async ({ page }) => {
   await expect(page.getByText('Library created', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Libraries' }).getByText(name)).toBeVisible()
 })
+
+test('an admin renames a library', async ({ page }) => {
+  const name = `Loft ${String(Date.now())}`
+  const renamed = `${name} (renamed)`
+  await signIn(page)
+  await page.goto('/admin/users')
+  const form = page.getByRole('form', { name: 'New library' })
+  await form.getByLabel('Library name').fill(name)
+  await form.getByRole('button', { name: 'Add library' }).click()
+  const libraries = page.getByRole('region', { name: 'Libraries' })
+  await expect(libraries.getByText(name)).toBeVisible()
+
+  await libraries.getByRole('button', { name: `Rename ${name}` }).click()
+  await libraries.getByLabel('New name').fill(renamed)
+  await libraries.getByRole('button', { name: 'Save' }).click()
+
+  await expect(page.getByText('Library renamed', { exact: true })).toBeVisible()
+  await expect(libraries.getByText(renamed)).toBeVisible()
+})
