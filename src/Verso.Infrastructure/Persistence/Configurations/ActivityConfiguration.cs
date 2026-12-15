@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Verso.Domain.Activity;
-using Verso.Domain.Libraries;
 
 namespace Verso.Infrastructure.Persistence.Configurations;
 
@@ -27,7 +26,8 @@ internal sealed class ActivityEntryConfiguration : IEntityTypeConfiguration<Acti
                 s => s == null ? null : JsonSerializer.Deserialize<ActivityDetails>(s, Json));
 
         // No foreign key to users: the entry keeps the user's address itself and must outlive the account.
-        builder.HasOne<Library>().WithMany().HasForeignKey(a => a.LibraryId).OnDelete(DeleteBehavior.Restrict);
+        // None to libraries either: an empty library can be deleted (docs/SPEC.md 5.1), and the append-only log
+        // keeps its entries until the retention job removes them.
 
         // The page lists a library's newest entries first; the detail page's "History" filters by entity.
         builder.HasIndex(a => new { a.LibraryId, a.OccurredAt }).IsDescending(false, true);

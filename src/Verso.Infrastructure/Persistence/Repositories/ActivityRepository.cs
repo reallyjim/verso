@@ -108,7 +108,7 @@ internal sealed class ActivityRepository(VersoDbContext db) : IActivityRepositor
         // The retention job has no signed-in library, so it reads every library's entries (the one query that does).
         var old = db.ActivityEntries.IgnoreQueryFilters().Where(a => a.OccurredAt < cutoff);
         var counts = await old.GroupBy(a => a.LibraryId)
-            .Select(g => new ActivityRemoval(g.Key, g.Count()))
+            .Select(g => new ActivityRemoval(g.Key, g.Count(), db.Libraries.Any(l => l.Id == g.Key)))
             .ToListAsync(cancellationToken);
         if (counts.Count > 0)
         {

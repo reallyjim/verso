@@ -28,6 +28,7 @@ public enum ActivityAction
     AdminBootstrapped,
     LibraryCreated,
     LibraryRenamed,
+    LibraryDeleted,
     UserMovedToLibrary,
     ActivityPurged,
 }

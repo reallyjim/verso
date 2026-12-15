@@ -141,4 +141,51 @@ public class LibraryUseCaseTests
     {
         await Assert.ThrowsAsync<NotFoundException>(() => RenameAsync(Guid.NewGuid(), "Family"));
     }
+
+    private Task DeleteAsync(Guid libraryId) =>
+        new DeleteLibrary(_libraries, _activity, _unitOfWork).HandleAsync(libraryId, CancellationToken.None);
+
+    [Fact]
+    public async Task An_empty_library_is_deleted_and_the_deletion_is_recorded()
+    {
+        var (_, _, to) = await UserInTwoLibrariesAsync();
+
+        await DeleteAsync(to.Id);
+
+        Assert.DoesNotContain(_libraries.All, l => l.Id == to.Id);
+        Assert.Equal(1, _unitOfWork.Saves);
+        Assert.Equal("Deleted the library 'Office'", Assert.Single(_activity.Records).Summary);
+    }
+
+    [Fact]
+    public async Task A_library_with_a_user_is_not_deleted()
+    {
+        var (_, from, _) = await UserInTwoLibrariesAsync();
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => DeleteAsync(from.Id));
+
+        Assert.Contains("1 user", error.Message);
+        Assert.Contains(_libraries.All, l => l.Id == from.Id);
+        Assert.Equal(0, _unitOfWork.Saves);
+        Assert.Empty(_activity.Records);
+    }
+
+    [Fact]
+    public async Task A_library_with_books_is_not_deleted_even_if_they_are_all_in_the_Trash()
+    {
+        var (_, _, to) = await UserInTwoLibrariesAsync();
+        _libraries.Books[to.Id] = 2;
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => DeleteAsync(to.Id));
+
+        Assert.Contains("2 books", error.Message);
+        Assert.Contains(_libraries.All, l => l.Id == to.Id);
+        Assert.Empty(_activity.Records);
+    }
+
+    [Fact]
+    public async Task Deleting_an_unknown_library_is_not_found()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => DeleteAsync(Guid.NewGuid()));
+    }
 }

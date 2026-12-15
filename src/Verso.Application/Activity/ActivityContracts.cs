@@ -82,7 +82,8 @@ public sealed record ActivityFilter(
     DateTimeOffset? FromInclusive, DateTimeOffset? ToExclusive);
 
 /// <summary>How many entries a retention run removed from one library.</summary>
-public sealed record ActivityRemoval(Guid LibraryId, int Count);
+/// <param name="LibraryExists">False when the library was deleted since; its entries are removed, but there is no library to note it in.</param>
+public sealed record ActivityRemoval(Guid LibraryId, int Count, bool LibraryExists = true);
 
 /// <summary>
 /// Reads the activity log. There is deliberately no update and no delete here, except

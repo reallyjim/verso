@@ -32,7 +32,7 @@ public sealed class CreateLibrary(
             new ActivityRecord(ActivityAction.LibraryCreated, ActivityEntityType.Library, library.Id,
                 $"Created the library '{library.Name}'"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new LibrarySummary(library.Id, library.Name, 0, now);
+        return new LibrarySummary(library.Id, library.Name, 0, 0, now);
     }
 }
 
@@ -64,7 +64,39 @@ public sealed class RenameLibrary(ILibraryRepository libraries, IActivityLog act
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return (await libraries.ListAsync(cancellationToken)).Single(l => l.Id == library.Id);
+        return await libraries.FindSummaryAsync(library.Id, cancellationToken) ?? throw new NotFoundException("Library not found.");
+    }
+}
+
+/// <summary>
+/// Deletes a library that is empty: no users (disabled ones count) and no books (the Trash counts), so nothing
+/// is lost. Anything else is a 409 telling the admin what to clear first. The library's tags and invitations go
+/// with it. The deletion is recorded in the admin's own library, because the deleted library's entries would no
+/// longer be shown on any page (they stay in the database until the retention job removes them).
+/// </summary>
+public sealed class DeleteLibrary(ILibraryRepository libraries, IActivityLog activity, IUnitOfWork unitOfWork)
+{
+    public async Task HandleAsync(Guid libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.FindAsync(libraryId, cancellationToken) ?? throw new NotFoundException("Library not found.");
+        var summary = await libraries.FindSummaryAsync(libraryId, cancellationToken) ?? throw new NotFoundException("Library not found.");
+        if (summary.Members > 0)
+        {
+            throw new ConflictException(
+                $"The library '{library.Name}' still has {summary.Members} {(summary.Members == 1 ? "user" : "users")}. Move them to another library first.");
+        }
+
+        if (summary.Books > 0)
+        {
+            throw new ConflictException(
+                $"The library '{library.Name}' still has {summary.Books} {(summary.Books == 1 ? "book" : "books")}, including any in the Trash. Only an empty library can be deleted.");
+        }
+
+        await libraries.RemoveAsync(library, cancellationToken);
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.LibraryDeleted, ActivityEntityType.Library, library.Id,
+                $"Deleted the library '{library.Name}'"), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
 

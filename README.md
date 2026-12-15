@@ -47,7 +47,7 @@ days left; from there a book can be **restored** exactly as it was, **deleted fo
 ## Activity log
 **Activity** in the Admin menu (Admins only) shows who changed what and when in the admin's library, newest first:
 books added, edited, trashed, restored and deleted, bulk adds, edition edits, exports, and invitations, role
-changes, disabled accounts, new and renamed libraries, and moved users. Filter by user (or **System**, for automatic actions
+changes, disabled accounts, new, renamed and deleted libraries, and moved users. Filter by user (or **System**, for automatic actions
 such as the Trash purge and the first-admin setup), action, kind and date range; the filters are kept in the URL.
 An edit lists the changed fields, with the old and new value for short ones; the text of notes and descriptions,
 passwords and invitation tokens are never stored. A book's detail page has a **History** link (Admins) that opens
@@ -157,7 +157,7 @@ images are not included (they are referenced by ID); back them up with the `cove
   bulk add and export. An **Admin** can also use the admin pages. The screens hide what a role cannot do,
   and the API refuses it with 403 regardless.
 - **Libraries:** each person belongs to one library, with its own books and tags. New people join the
-  library of the admin who invited them. On **Admin > Users**, an admin can add a library, rename any library, and choose a
+  library of the admin who invited them. On **Admin > Users**, an admin can add a library, rename any library, delete a library that has no users or books, and choose a
   user's library from the table to move them; it applies on their next request, and the books they added
   stay in the library they were added to.
 - **Sessions:** an HttpOnly cookie, sliding 7 days, never longer than 30 days. Passwords lock for 15

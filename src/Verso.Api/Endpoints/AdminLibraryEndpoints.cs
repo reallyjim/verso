@@ -7,7 +7,7 @@ public sealed record CreateLibraryRequest(string Name);
 
 public sealed record RenameLibraryRequest(string Name);
 
-/// <summary>/api/admin/libraries: admins list, create and rename libraries (docs/SPEC.md 5.1 and 11.2).</summary>
+/// <summary>/api/admin/libraries: admins list, create, rename and delete (empty) libraries (docs/SPEC.md 5.1 and 11.2).</summary>
 public static class AdminLibraryEndpoints
 {
     public static void Map(RouteGroupBuilder group)
@@ -21,6 +21,9 @@ public static class AdminLibraryEndpoints
         group.MapPut("/{id:guid}", Rename).WithName("RenameLibrary")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapDelete("/{id:guid}", Delete).WithName("DeleteLibrary")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<Ok<IReadOnlyList<LibrarySummary>>> List(ListLibraries listLibraries, CancellationToken cancellationToken) =>
@@ -31,6 +34,12 @@ public static class AdminLibraryEndpoints
     {
         var library = await createLibrary.HandleAsync(request.Name, cancellationToken);
         return TypedResults.Created($"/api/admin/libraries/{library.Id}", library);
+    }
+
+    private static async Task<NoContent> Delete(Guid id, DeleteLibrary deleteLibrary, CancellationToken cancellationToken)
+    {
+        await deleteLibrary.HandleAsync(id, cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Ok<LibrarySummary>> Rename(

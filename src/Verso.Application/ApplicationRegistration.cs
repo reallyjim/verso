@@ -29,6 +29,7 @@ public static class ApplicationRegistration
         services.AddScoped<ListLibraries>();
         services.AddScoped<CreateLibrary>();
         services.AddScoped<RenameLibrary>();
+        services.AddScoped<DeleteLibrary>();
         services.AddScoped<MoveUserToLibrary>();
         services.AddScoped<EnableUser>();
 

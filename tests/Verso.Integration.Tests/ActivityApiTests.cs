@@ -317,6 +317,46 @@ public class ActivityApiTests(PostgresDatabase database) : ApiTestBase(database)
     }
 
     [Fact]
+    public async Task Deleting_a_library_is_recorded_in_the_admins_library_and_the_deleted_librarys_entries_survive_until_retention()
+    {
+        var admin = await AdminClientAsync();
+        var member = await AcceptInviteAsync(await InviteAsync(admin, "member@verso.test"));
+        var library = await ReadJsonAsync(await admin.PostAsJsonAsync("/api/admin/libraries", new { name = "Office" }));
+        var id = library.GetProperty("id").GetString()!;
+        var memberId = await IdOfUserAsync("member@verso.test");
+        var home = (await ReadJsonAsync(await admin.GetAsync("/api/admin/users"))).GetProperty("items").EnumerateArray()
+            .Single(u => u.GetProperty("email").GetString() == "member@verso.test").GetProperty("libraryId").GetString();
+        // The member works in Office for a while, then everything is cleared out so the library is empty.
+        await admin.PutAsJsonAsync($"/api/admin/users/{memberId}/library", new { libraryId = id });
+        var bookId = (await ReadJsonAsync(await member.PostAsJsonAsync("/api/copies", new
+        {
+            edition = new { title = "Passing through", authors = new[] { new { name = "Anon", role = "Author" } }, publicationYear = 2000, format = "Paperback" },
+            copy = new { tags = Array.Empty<string>() },
+        }))).GetProperty("id").GetString();
+        await member.DeleteAsync($"/api/copies/{bookId}");
+        await member.DeleteAsync($"/api/trash/{bookId}");
+        await admin.PutAsJsonAsync($"/api/admin/users/{memberId}/library", new { libraryId = home });
+        var before = (await QueryAsync<long>("SELECT count(*) FROM activity_log WHERE library_id = $1", Guid.Parse(id))).Single();
+        Assert.True(before > 0);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/libraries/{id}")).StatusCode);
+
+        var entry = Single(await EntriesAsync(admin), "LibraryDeleted");
+        Assert.Equal("Deleted the library 'Office'", entry.GetProperty("summary").GetString());
+        Assert.Equal(id, entry.GetProperty("entityId").GetString());
+        Assert.Equal([before], await QueryAsync<long>("SELECT count(*) FROM activity_log WHERE library_id = $1", Guid.Parse(id)));
+
+        await ExecuteAsync("UPDATE activity_log SET occurred_at = $1 WHERE library_id = $2", Time.GetUtcNow().AddDays(-366), Guid.Parse(id));
+        using (var scope = Factory.Services.CreateScope())
+        {
+            Assert.Equal((int)before, await scope.ServiceProvider.GetRequiredService<PurgeOldActivity>().HandleAsync(CancellationToken.None));
+        }
+
+        Assert.Equal([0L], await QueryAsync<long>("SELECT count(*) FROM activity_log WHERE library_id = $1", Guid.Parse(id)));
+        Assert.DoesNotContain(await EntriesAsync(admin), e => e.GetProperty("action").GetString() == "ActivityPurged" && e.GetProperty("entityId").GetString() == id);
+    }
+
+    [Fact]
     public async Task The_retention_job_removes_only_old_entries_and_records_itself_as_System()
     {
         var admin = await AdminClientAsync();

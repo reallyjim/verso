@@ -28,6 +28,7 @@ export const actionLabels: Record<ActivityAction, string> = {
   AdminBootstrapped: 'First admin created',
   LibraryCreated: 'Library created',
   LibraryRenamed: 'Library renamed',
+  LibraryDeleted: 'Library deleted',
   UserMovedToLibrary: 'User moved',
   ActivityPurged: 'Old entries removed',
 }

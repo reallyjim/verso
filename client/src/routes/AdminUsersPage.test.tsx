@@ -26,12 +26,14 @@ const home: LibrarySummary = {
   id: 'lib-home',
   name: 'My library',
   members: 2,
+  books: 14,
   createdAt: '2026-01-02T10:00:00Z',
 }
 const office: LibrarySummary = {
   id: 'lib-office',
   name: 'Office',
   members: 0,
+  books: 0,
   createdAt: '2026-02-02T10:00:00Z',
 }
 
@@ -45,7 +47,7 @@ function usersApi(users: UserSummary[]) {
     state.set(id, updated)
     return HttpResponse.json(updated)
   }
-  const libraries = [home, office]
+  const libraries = [{ ...home }, { ...office }]
   return [
     http.get('*/api/admin/libraries', () => HttpResponse.json(libraries)),
     http.post('*/api/admin/libraries', async ({ request }) => {
@@ -55,9 +57,15 @@ function usersApi(users: UserSummary[]) {
           title: 'Validation failed',
           errors: { name: ['A library with this name already exists.'] },
         })
-      const created = { id: `lib-${name}`, name, members: 0, createdAt: '2026-12-14T10:00:00Z' }
+      const created = { id: `lib-${name}`, name, members: 0, books: 0, createdAt: '2026-12-14T10:00:00Z' }
       libraries.push(created)
       return HttpResponse.json(created, { status: 201 })
+    }),
+    http.delete('*/api/admin/libraries/:id', ({ params }) => {
+      const index = libraries.findIndex((l) => l.id === params.id)
+      if (index < 0) return problem(404, { title: 'Not found.' })
+      libraries.splice(index, 1)
+      return new HttpResponse(null, { status: 204 })
     }),
     http.put('*/api/admin/libraries/:id', async ({ params, request }) => {
       const { name } = (await request.json()) as { name: string }
@@ -292,5 +300,33 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByRole('combobox', { name: 'Library for reader@verso.test' })).toHaveDisplayValue(
       'Family',
     )
+  })
+
+  it('deletes an empty library after confirming, and will not offer to delete one with users or books', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('button', { name: 'Delete My library' })).toBeDisabled()
+    expect(screen.getByText('14 books')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete Office' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Delete the library Office?')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete library' }))
+
+    expect(await screen.findByText('Library deleted')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete Office' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the library when the confirmation is cancelled', async () => {
+    server.use(signedInAs(admin), ...usersApi([adminUser, reader]))
+    renderRoute('/admin/users')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete Office' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Delete Office' })).toBeInTheDocument()
   })
 })

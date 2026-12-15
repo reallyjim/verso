@@ -2650,6 +2650,68 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "DeleteLibrary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/admin/users": {
@@ -3048,6 +3110,7 @@
           "AdminBootstrapped",
           "LibraryCreated",
           "LibraryRenamed",
+          "LibraryDeleted",
           "UserMovedToLibrary",
           "ActivityPurged"
         ]
@@ -4705,6 +4768,7 @@
           "id",
           "name",
           "members",
+          "books",
           "createdAt"
         ],
         "type": "object",
@@ -4717,6 +4781,10 @@
             "type": "string"
           },
           "members": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "books": {
             "type": "integer",
             "format": "int32"
           },

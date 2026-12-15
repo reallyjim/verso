@@ -2,11 +2,17 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ErrorState, LoadingState } from '@/components/shared/PageStates'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { TextField } from '@/components/shared/TextField'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup } from '@/components/ui/field'
-import { useCreateLibrary, useLibraryList, useRenameLibrary } from '@/features/admin/hooks/useLibraries'
+import {
+  useCreateLibrary,
+  useDeleteLibrary,
+  useLibraryList,
+  useRenameLibrary,
+} from '@/features/admin/hooks/useLibraries'
 import { libraryNameSchema, type LibraryNameValues } from '@/features/admin/schemas'
 import { applyServerErrors } from '@/lib/form-errors'
 import { toast } from '@/lib/toast'
@@ -61,6 +67,9 @@ function LibraryRow({ library }: { library: Library }) {
             <span className="text-muted-foreground">
               {library.members} {library.members === 1 ? 'member' : 'members'}
             </span>
+            <span className="text-muted-foreground">
+              {library.books} {library.books === 1 ? 'book' : 'books'}
+            </span>
             <Button
               type="button"
               variant="outline"
@@ -70,10 +79,59 @@ function LibraryRow({ library }: { library: Library }) {
             >
               Rename
             </Button>
+            <DeleteLibraryButton library={library} />
           </span>
         </>
       )}
     </li>
+  )
+}
+
+/**
+ * Only an empty library can be deleted (docs/SPEC.md 5.1): no users and no books, the Trash included. The
+ * button is disabled, with the reason as its tooltip, until it is; the API refuses anyway with a 409.
+ */
+function DeleteLibraryButton({ library }: { library: Library }) {
+  const remove = useDeleteLibrary()
+  const empty = library.members === 0 && library.books === 0
+
+  if (!empty) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled
+        aria-label={`Delete ${library.name}`}
+        title="Only an empty library can be deleted: move its users to another library and delete its books, the Trash included."
+      >
+        Delete
+      </Button>
+    )
+  }
+
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button type="button" variant="outline" size="sm" aria-label={`Delete ${library.name}`}>
+          Delete
+        </Button>
+      }
+      title={`Delete the library ${library.name}?`}
+      description="It has no users and no books. Its name and tags are removed and cannot be restored."
+      confirmLabel="Delete library"
+      onConfirm={() =>
+        remove.mutate(library.id, {
+          onSuccess: () => toast({ title: 'Library deleted', description: library.name }),
+          onError: (error) =>
+            toast({
+              variant: 'destructive',
+              title: 'Could not delete the library',
+              description: error.message,
+            }),
+        })
+      }
+    />
   )
 }
 

@@ -117,6 +117,77 @@ public class LibraryApiTests(PostgresDatabase database) : ApiTestBase(database)
         Assert.Equal(HttpStatusCode.NotFound, (await RenameAsync(admin, Guid.NewGuid().ToString(), "Family")).StatusCode);
     }
 
+    private static Task<HttpResponseMessage> DeleteLibraryAsync(HttpClient admin, string libraryId) =>
+        admin.DeleteAsync($"/api/admin/libraries/{libraryId}");
+
+    private static async Task<string[]> LibraryNamesAsync(HttpClient admin) =>
+        [.. (await ReadJsonAsync(await admin.GetAsync("/api/admin/libraries"))).EnumerateArray().Select(l => l.GetProperty("name").GetString()!)];
+
+    [Fact]
+    public async Task An_empty_library_can_be_deleted_and_the_lists_no_longer_show_it()
+    {
+        var admin = await AdminClientAsync();
+        var office = await CreateLibraryAsync(admin, "Office");
+
+        var response = await DeleteLibraryAsync(admin, office);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["My library"], await LibraryNamesAsync(admin));
+        Assert.Equal(HttpStatusCode.NotFound, (await DeleteLibraryAsync(admin, office)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_library_with_a_user_in_it_is_refused_with_a_conflict_that_counts_disabled_users_too()
+    {
+        var admin = await AdminClientAsync();
+        await AcceptInviteAsync(await InviteAsync(admin, MemberEmail));
+        var office = await CreateLibraryAsync(admin, "Office");
+        var userId = await IdOfAsync(admin, MemberEmail);
+        await MoveAsync(admin, userId, office);
+        await admin.PostAsync($"/api/admin/users/{userId}/disable", null);
+
+        var response = await DeleteLibraryAsync(admin, office);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("1 user", (await ReadJsonAsync(response)).GetProperty("detail").GetString());
+        Assert.Contains("Office", await LibraryNamesAsync(admin));
+    }
+
+    [Fact]
+    public async Task A_library_whose_only_books_are_in_the_Trash_is_not_empty_until_they_are_deleted_forever()
+    {
+        var admin = await AdminClientAsync();
+        var member = await AcceptInviteAsync(await InviteAsync(admin, MemberEmail));
+        var office = await CreateLibraryAsync(admin, "Office");
+        var userId = await IdOfAsync(admin, MemberEmail);
+        await MoveAsync(admin, userId, office);
+        var book = await BookApiTests.CreateAsync(member, new
+        {
+            edition = new { title = "Tagged", authors = new[] { new { name = "Ursula K. Le Guin", role = "Author" } }, publicationYear = 1990, format = "Paperback" },
+            copy = new { tags = new[] { "keeper" } },
+        });
+        var bookId = book.GetProperty("id").GetString()!;
+        await member.DeleteAsync($"/api/copies/{bookId}");
+        await MoveAsync(admin, userId, await IdOfLibraryAsync(admin, "My library"));
+
+        var withTrash = await DeleteLibraryAsync(admin, office);
+        await admin.PutAsJsonAsync($"/api/admin/users/{userId}/library", new { libraryId = office });
+        Assert.Equal(HttpStatusCode.Conflict, withTrash.StatusCode);
+        Assert.Contains("1 book", (await ReadJsonAsync(withTrash)).GetProperty("detail").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync($"/api/trash/{bookId}")).StatusCode);
+        await MoveAsync(admin, userId, await IdOfLibraryAsync(admin, "My library"));
+        Assert.Equal([1L], await QueryAsync<long>("SELECT count(*) FROM tags WHERE library_id = $1", Guid.Parse(office)));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteLibraryAsync(admin, office)).StatusCode);
+        Assert.Equal([0L], await QueryAsync<long>("SELECT count(*) FROM tags WHERE library_id = $1", Guid.Parse(office)));
+        Assert.Equal([0L], await QueryAsync<long>("SELECT count(*) FROM libraries WHERE id = $1", Guid.Parse(office)));
+    }
+
+    private static async Task<string> IdOfLibraryAsync(HttpClient admin, string name) =>
+        (await ReadJsonAsync(await admin.GetAsync("/api/admin/libraries"))).EnumerateArray()
+            .Single(l => l.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+
     [Fact]
     public async Task An_invited_user_joins_the_admins_library_and_sees_its_books()
     {

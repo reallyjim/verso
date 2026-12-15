@@ -977,16 +977,6 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_invitations_libraries_library_id");
                 });
 
-            modelBuilder.Entity("Verso.Domain.Activity.ActivityEntry", b =>
-                {
-                    b.HasOne("Verso.Domain.Libraries.Library", null)
-                        .WithMany()
-                        .HasForeignKey("LibraryId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_activity_log_libraries_library_id");
-                });
-
             modelBuilder.Entity("Verso.Domain.Catalog.EditionContributor", b =>
                 {
                     b.HasOne("Verso.Domain.Catalog.Edition", null)

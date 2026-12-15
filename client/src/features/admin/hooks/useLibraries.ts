@@ -35,6 +35,15 @@ export function useRenameLibrary() {
   })
 }
 
+/** Deletes an empty library (DELETE /api/admin/libraries/{id}); the server answers 409 if it is not empty. */
+export function useDeleteLibrary() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => unwrap(api.DELETE('/api/admin/libraries/{id}', { params: { path: { id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: libraryKeys.all }),
+  })
+}
+
 /**
  * Moves a user to another library (PUT /api/admin/users/{id}/library). It applies on their next request.
  * Both lists change: each user's library column, and the member counts.

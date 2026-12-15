@@ -35,3 +35,20 @@ test('an admin renames a library', async ({ page }) => {
   await expect(page.getByText('Library renamed', { exact: true })).toBeVisible()
   await expect(libraries.getByText(renamed)).toBeVisible()
 })
+
+test('an admin deletes an empty library', async ({ page }) => {
+  const name = `Shed ${String(Date.now())}`
+  await signIn(page)
+  await page.goto('/admin/users')
+  const form = page.getByRole('form', { name: 'New library' })
+  await form.getByLabel('Library name').fill(name)
+  await form.getByRole('button', { name: 'Add library' }).click()
+  const libraries = page.getByRole('region', { name: 'Libraries' })
+  await expect(libraries.getByText(name)).toBeVisible()
+
+  await libraries.getByRole('button', { name: `Delete ${name}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete library' }).click()
+
+  await expect(page.getByText('Library deleted', { exact: true })).toBeVisible()
+  await expect(libraries.getByText(name)).toHaveCount(0)
+})

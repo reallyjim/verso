@@ -35,6 +35,13 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) :
                 Title = "Already exists.",
                 Detail = "Something with the same unique value was saved at the same time. Reload and try again.",
             },
+            // Something now refers to a row being deleted (a user moved into a library as it was deleted).
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "In use.",
+                Detail = "Something still refers to this item, so it cannot be deleted. Reload and try again.",
+            },
             _ => null,
         };
         if (problem is null)

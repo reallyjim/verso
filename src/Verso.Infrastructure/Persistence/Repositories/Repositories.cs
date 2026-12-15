@@ -45,12 +45,28 @@ internal sealed class LibraryRepository(VersoDbContext db) : ILibraryRepository
     public Task<LibraryMembership?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) =>
         db.LibraryMemberships.SingleOrDefaultAsync(m => m.UserId == userId, cancellationToken);
 
+    // Admin pages are not scoped to one library, so the book count reads copies across libraries (still
+    // keyed by library) and includes the ones in the Trash: a library is only empty when nothing is left to lose.
+    private IQueryable<LibrarySummary> Summaries(IQueryable<Library> libraries) =>
+        libraries.Select(l => new LibrarySummary(
+            l.Id, l.Name,
+            db.LibraryMemberships.Count(m => m.LibraryId == l.Id),
+            db.Copies.IgnoreQueryFilters().Count(c => c.LibraryId == l.Id),
+            l.CreatedAt));
+
     public async Task<IReadOnlyList<LibrarySummary>> ListAsync(CancellationToken cancellationToken) =>
-        await db.Libraries
-            .OrderBy(l => l.Name).ThenBy(l => l.Id)
-            .Select(l => new LibrarySummary(
-                l.Id, l.Name, db.LibraryMemberships.Count(m => m.LibraryId == l.Id), l.CreatedAt))
-            .ToListAsync(cancellationToken);
+        await Summaries(db.Libraries.OrderBy(l => l.Name).ThenBy(l => l.Id)).ToListAsync(cancellationToken);
+
+    public Task<LibrarySummary?> FindSummaryAsync(Guid id, CancellationToken cancellationToken) =>
+        Summaries(db.Libraries.Where(l => l.Id == id)).SingleOrDefaultAsync(cancellationToken);
+
+    public async Task RemoveAsync(Library library, CancellationToken cancellationToken)
+    {
+        // Tags are library-scoped by a query filter that follows the signed-in admin's library, not this one.
+        db.Tags.RemoveRange(await db.Tags.IgnoreQueryFilters().Where(t => t.LibraryId == library.Id).ToListAsync(cancellationToken));
+        db.Invitations.RemoveRange(await db.Invitations.Where(i => i.LibraryId == library.Id).ToListAsync(cancellationToken));
+        db.Libraries.Remove(library);
+    }
 
     public Task<bool> NameInUseAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
         db.Libraries.AnyAsync(l => l.Name.ToLower() == name.ToLower() && l.Id != exceptId, cancellationToken);

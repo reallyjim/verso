@@ -526,7 +526,7 @@ export interface paths {
         get?: never;
         put: operations["RenameLibrary"];
         post?: never;
-        delete?: never;
+        delete: operations["DeleteLibrary"];
         options?: never;
         head?: never;
         patch?: never;
@@ -624,7 +624,7 @@ export interface components {
             password: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "UserMovedToLibrary" | "ActivityPurged";
         ActivityDetails: {
             changes?: components["schemas"]["FieldChange"][];
             /** Format: int32 */
@@ -1016,6 +1016,8 @@ export interface components {
             name: string;
             /** Format: int32 */
             members: number;
+            /** Format: int32 */
+            books: number;
             /** Format: date-time */
             createdAt: string;
         };
@@ -3053,6 +3055,62 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

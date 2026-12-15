@@ -52,8 +52,13 @@ public sealed class PurgeOldActivity(
         unitOfWork.InTransactionAsync(async ct =>
         {
             var removed = await activity.RemoveOlderThanAsync(time.GetUtcNow().AddDays(-options.RetentionDays), ct);
-            foreach (var (libraryId, count) in removed)
+            foreach (var (libraryId, count, libraryExists) in removed)
             {
+                if (!libraryExists)
+                {
+                    continue;
+                }
+
                 await log.RecordAsync(
                     new ActivityRecord(
                         ActivityAction.ActivityPurged, ActivityEntityType.Library, libraryId,

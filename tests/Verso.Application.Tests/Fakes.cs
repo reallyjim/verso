@@ -85,6 +85,9 @@ internal sealed class FakeLibraries : ILibraryRepository
 
     public List<LibraryMembership> Memberships { get; } = [];
 
+    /// <summary>How many books (Trash included) each library holds, for the emptiness check.</summary>
+    public Dictionary<Guid, int> Books { get; } = [];
+
     public void Add(Library library) => All.Add(library);
 
     public void AddMembership(LibraryMembership membership) => Memberships.Add(membership);
@@ -95,9 +98,20 @@ internal sealed class FakeLibraries : ILibraryRepository
     public Task<LibraryMembership?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(Memberships.SingleOrDefault(m => m.UserId == userId));
 
+    private LibrarySummary Summary(Library l) =>
+        new(l.Id, l.Name, Memberships.Count(m => m.LibraryId == l.Id), Books.GetValueOrDefault(l.Id), l.CreatedAt);
+
     public Task<IReadOnlyList<LibrarySummary>> ListAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<LibrarySummary>>(All
-            .Select(l => new LibrarySummary(l.Id, l.Name, Memberships.Count(m => m.LibraryId == l.Id), l.CreatedAt)).ToList());
+        Task.FromResult<IReadOnlyList<LibrarySummary>>(All.Select(Summary).ToList());
+
+    public Task<LibrarySummary?> FindSummaryAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(All.Where(l => l.Id == id).Select(Summary).Cast<LibrarySummary?>().SingleOrDefault());
+
+    public Task RemoveAsync(Library library, CancellationToken cancellationToken)
+    {
+        All.Remove(library);
+        return Task.CompletedTask;
+    }
 
     public Task<bool> NameInUseAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
         Task.FromResult(All.Any(l => l.Id != exceptId && string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)));
