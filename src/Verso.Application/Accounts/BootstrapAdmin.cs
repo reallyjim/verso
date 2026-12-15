@@ -1,6 +1,8 @@
+using Verso.Application.Activity;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
 using Verso.Domain.Accounts;
+using Verso.Domain.Activity;
 using Verso.Domain.Libraries;
 
 namespace Verso.Application.Accounts;
@@ -16,7 +18,8 @@ public enum BootstrapOutcome
 /// First-run setup (docs/SPEC.md 7): when no users exist, creates an Admin from ADMIN_EMAIL and
 /// ADMIN_INITIAL_PASSWORD, who must change the password at first sign-in. Ensures the roles exist on every run.
 /// </summary>
-public sealed class BootstrapAdmin(IUserAccounts accounts, ILibraryRepository libraries, IUnitOfWork unitOfWork, TimeProvider time)
+public sealed class BootstrapAdmin(
+    IUserAccounts accounts, ILibraryRepository libraries, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<BootstrapOutcome> HandleAsync(string? email, string? password, CancellationToken cancellationToken)
     {
@@ -51,6 +54,14 @@ public sealed class BootstrapAdmin(IUserAccounts accounts, ILibraryRepository li
             var library = Library.Create("My library", userId, now);
             libraries.Add(library);
             libraries.AddMembership(LibraryMembership.Create(userId, library.Id, now));
+            // Nobody is signed in at first start, so this is a System entry (docs/SPEC.md 12.9).
+            await activity.RecordAsync(
+                new ActivityRecord(ActivityAction.AdminBootstrapped, ActivityEntityType.User, userId,
+                    $"Created the first admin, {Invitation.NormalizeEmail(email)}")
+                {
+                    LibraryId = library.Id,
+                    Actor = ActivityActor.System,
+                }, ct);
             await unitOfWork.SaveChangesAsync(ct);
             return BootstrapOutcome.AdminCreated;
         }, cancellationToken);

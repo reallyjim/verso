@@ -77,13 +77,17 @@ export const createRoutes = (): RouteObject[] => [
                 lazy: { Component: async () => (await import('@/routes/SummaryPage')).SummaryPage },
               },
               {
-                // Guards both admin pages; the API checks the role again on every request.
+                // Guards the admin pages; the API checks the role again on every request.
                 path: 'admin',
                 element: <RequireAdmin />,
                 children: [
                   {
                     path: 'users',
                     lazy: { Component: async () => (await import('@/routes/AdminUsersPage')).AdminUsersPage },
+                  },
+                  {
+                    path: 'activity',
+                    lazy: { Component: async () => (await import('@/routes/ActivityPage')).ActivityPage },
                   },
                   {
                     path: 'invitations',

@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { member, problem, signedInAs } from '@/test/auth-handlers'
+import { admin, member, problem, signedInAs } from '@/test/auth-handlers'
 import { copyDetail, hobbit } from '@/test/book-fixtures'
 import { server } from '@/test/msw-server'
 import { renderRoute } from '@/test/render'
@@ -20,6 +20,22 @@ describe('BookDetailPage', () => {
     expect(screen.getByText('Good')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Flags' })).getByText('Signed')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `/books/${hobbit.id}/edit`)
+  })
+
+  it('offers admins a History link to the activity log for this book, and nobody else', async () => {
+    server.use(signedInAs(admin), copyDetail(hobbit))
+    const { unmount } = renderRoute(`/books/${hobbit.id}`)
+
+    expect(await screen.findByRole('link', { name: 'History' })).toHaveAttribute(
+      'href',
+      `/admin/activity?entityId=${hobbit.id}`,
+    )
+    unmount()
+
+    server.use(signedInAs(member), copyDetail(hobbit))
+    renderRoute(`/books/${hobbit.id}`)
+    await screen.findByRole('heading', { name: 'The Hobbit', level: 1 })
+    expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument()
   })
 
   it('asks before deleting, then deletes and returns to the library', async () => {

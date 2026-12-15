@@ -1,6 +1,8 @@
+using Verso.Application.Activity;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
 using Verso.Domain.Accounts;
+using Verso.Domain.Activity;
 using Verso.Domain.Libraries;
 
 namespace Verso.Application.Accounts;
@@ -29,7 +31,7 @@ internal static class InvitationMapping
 /// <summary>An admin invites someone by email. Any earlier open invitation for that email is revoked.</summary>
 public sealed class CreateInvitation(
     IInvitationRepository invitations, IUserAccounts accounts, ICurrentUser currentUser, ICurrentLibrary currentLibrary,
-    IUnitOfWork unitOfWork, AppUrls urls, TimeProvider time)
+    IActivityLog activity, IUnitOfWork unitOfWork, AppUrls urls, TimeProvider time)
 {
     public async Task<CreatedInvitation> HandleAsync(string email, UserRole role, CancellationToken cancellationToken)
     {
@@ -49,6 +51,10 @@ public sealed class CreateInvitation(
         }
 
         invitations.Add(invitation);
+        // The summary names the address and role, never the token or the link.
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.InvitationCreated, ActivityEntityType.Invitation, invitation.Id,
+                $"Invited {invitation.Email} as {role}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new CreatedInvitation(invitation.ToSummary(now), urls.AcceptInviteLink(token));
     }
@@ -64,13 +70,16 @@ public sealed class ListInvitations(IInvitationRepository invitations, TimeProvi
     }
 }
 
-public sealed class RevokeInvitation(IInvitationRepository invitations, IUnitOfWork unitOfWork, TimeProvider time)
+public sealed class RevokeInvitation(IInvitationRepository invitations, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task HandleAsync(Guid id, CancellationToken cancellationToken)
     {
         var invitation = await invitations.FindByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Invitation not found.");
         invitation.Revoke(time.GetUtcNow());
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.InvitationRevoked, ActivityEntityType.Invitation, invitation.Id,
+                $"Revoked the invitation for {invitation.Email}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
@@ -97,7 +106,7 @@ public sealed class CheckInvitation(IInvitationRepository invitations, TimeProvi
 /// all in one transaction. Returns the new user's ID.
 /// </summary>
 public sealed class AcceptInvitation(
-    IInvitationRepository invitations, IUserAccounts accounts, ILibraryRepository libraries,
+    IInvitationRepository invitations, IUserAccounts accounts, ILibraryRepository libraries, IActivityLog activity,
     IUnitOfWork unitOfWork, TimeProvider time)
 {
     public Task<Guid> HandleAsync(string token, string password, CancellationToken cancellationToken) =>
@@ -115,6 +124,14 @@ public sealed class AcceptInvitation(
             var userId = await accounts.CreateAsync(invitation.Email, password, invitation.Role, mustChangePassword: false, ct);
             libraries.AddMembership(LibraryMembership.Create(userId, invitation.LibraryId, now));
             invitation.Accept(userId, now);
+            // The invitee has no session yet, so the entry names them explicitly, in the library they joined.
+            await activity.RecordAsync(
+                new ActivityRecord(ActivityAction.InvitationAccepted, ActivityEntityType.Invitation, invitation.Id,
+                    $"{invitation.Email} accepted their invitation")
+                {
+                    LibraryId = invitation.LibraryId,
+                    Actor = ActivityActor.User(userId),
+                }, ct);
             await unitOfWork.SaveChangesAsync(ct);
             return userId;
         }, cancellationToken);

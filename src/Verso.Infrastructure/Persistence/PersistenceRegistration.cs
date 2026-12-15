@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Activity;
 using Verso.Application.Attention;
 using Verso.Application.Books;
 using Verso.Application.Common;
@@ -32,6 +33,8 @@ public static class PersistenceRegistration
             .AddScoped<ISummaryRepository, SummaryRepository>()
             .AddScoped<ITrashRepository, TrashRepository>()
             .AddScoped<IAttentionRepository, AttentionRepository>()
+            .AddScoped<IActivityLog, ActivityLog>()
+            .AddScoped<IActivityRepository, ActivityRepository>()
             .AddScoped<IUserAccounts, UserAccounts>();
 
     /// <summary>The one place the database provider is configured, shared by the app, tests and design-time tools.</summary>

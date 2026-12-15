@@ -1,7 +1,9 @@
+using Verso.Application.Activity;
 using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Covers;
 using Verso.Application.Libraries;
+using Verso.Domain.Activity;
 using Verso.Domain.Libraries;
 
 namespace Verso.Application.Trash;
@@ -56,22 +58,40 @@ public sealed class ListTrash(ITrashRepository trash, TrashOptions options, Time
 
 /// <summary>Takes a copy out of the Trash, exactly as it was. A copy that is not there (restored or purged already) is "not found".</summary>
 public sealed class RestoreCopy(
-    ITrashRepository trash, IEditionRepository editions, ITagRepository tags, IUnitOfWork unitOfWork, TimeProvider time)
+    ITrashRepository trash, IEditionRepository editions, ITagRepository tags, IActivityLog activity,
+    IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<CopyDto> HandleAsync(Guid copyId, CancellationToken cancellationToken)
     {
         var copy = await trash.FindAsync(copyId, cancellationToken) ?? throw new NotFoundException("This book is not in the Trash.");
         copy.Restore(time.GetUtcNow());
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.CopyRestored, ActivityEntityType.Copy, copy.Id,
+                $"Restored copy {ActivityText.Quote(await ActivityText.TitleOfAsync(editions, copy, cancellationToken))} from the Trash"),
+            cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await GetCopy.ToDtoAsync(copy, editions, tags, cancellationToken);
     }
 }
 
-/// <summary>Removes copies for good: the copy, its tag links and its photo file. The edition and its shared cover stay.</summary>
-internal static class Purge
+/// <summary>Why copies are being removed for good, which decides what the activity log says (docs/SPEC.md 12.9).</summary>
+public enum PurgeKind
 {
-    public static async Task<int> RemoveAsync(
-        IReadOnlyList<Copy> doomed, ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork, CancellationToken cancellationToken)
+    /// <summary>A user deleted one copy forever: one entry naming it.</summary>
+    One,
+
+    /// <summary>A user emptied the Trash: one entry with the count.</summary>
+    Emptied,
+
+    /// <summary>The daily purge: one System entry per library with the count.</summary>
+    Automatic,
+}
+
+/// <summary>Removes copies for good: the copy, its tag links and its photo file. The edition and its shared cover stay.</summary>
+public sealed class Purge(
+    ICopyRepository copies, IEditionRepository editions, ICoverStorage covers, IActivityLog activity, IUnitOfWork unitOfWork)
+{
+    public async Task<int> RemoveAsync(IReadOnlyList<Copy> doomed, PurgeKind kind, CancellationToken cancellationToken)
     {
         if (doomed.Count == 0)
         {
@@ -83,6 +103,8 @@ internal static class Purge
             copies.Remove(copy);
         }
 
+        // The entries are saved by the same SaveChanges as the removal, so one never exists without the other.
+        await RecordAsync(doomed, kind, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         // After the database commit: a failed file delete leaves an orphan file, never a copy without its photo.
         foreach (var photo in doomed.Select(c => c.UserCoverImageId).OfType<Guid>())
@@ -92,34 +114,70 @@ internal static class Purge
 
         return doomed.Count;
     }
+
+    private async Task RecordAsync(IReadOnlyList<Copy> doomed, PurgeKind kind, CancellationToken cancellationToken)
+    {
+        switch (kind)
+        {
+            case PurgeKind.One:
+                var copy = doomed[0];
+                await activity.RecordAsync(
+                    new ActivityRecord(ActivityAction.CopyDeletedForever, ActivityEntityType.Copy, copy.Id,
+                        $"Deleted copy {ActivityText.Quote(await ActivityText.TitleOfAsync(editions, copy, cancellationToken))} forever"),
+                    cancellationToken);
+                break;
+            case PurgeKind.Emptied:
+                await activity.RecordAsync(
+                    new ActivityRecord(ActivityAction.TrashEmptied, ActivityEntityType.Copy, null,
+                        $"Emptied the Trash: deleted {ActivityText.Plural(doomed.Count, "copy", "copies")} forever")
+                    {
+                        Details = ActivityDetails.OfCount(doomed.Count),
+                    }, cancellationToken);
+                break;
+            default:
+                foreach (var library in doomed.GroupBy(c => c.LibraryId))
+                {
+                    var count = library.Count();
+                    await activity.RecordAsync(
+                        new ActivityRecord(ActivityAction.TrashPurged, ActivityEntityType.Library, library.Key,
+                            $"Purged {ActivityText.Plural(count, "copy", "copies")} from the Trash")
+                        {
+                            LibraryId = library.Key,
+                            Actor = ActivityActor.System,
+                            Details = ActivityDetails.OfCount(count),
+                        }, cancellationToken);
+                }
+
+                break;
+        }
+    }
 }
 
-public sealed class DeleteCopyForever(ITrashRepository trash, ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork)
+public sealed class DeleteCopyForever(ITrashRepository trash, Purge purge)
 {
     public async Task HandleAsync(Guid copyId, CancellationToken cancellationToken)
     {
         var copy = await trash.FindAsync(copyId, cancellationToken) ?? throw new NotFoundException("This book is not in the Trash.");
-        await Purge.RemoveAsync([copy], copies, covers, unitOfWork, cancellationToken);
+        await purge.RemoveAsync([copy], PurgeKind.One, cancellationToken);
     }
 }
 
 /// <summary>Deletes everything in the current library's Trash for good and says how many copies that was.</summary>
-public sealed class EmptyTrash(ITrashRepository trash, ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork)
+public sealed class EmptyTrash(ITrashRepository trash, Purge purge)
 {
     public async Task<int> HandleAsync(CancellationToken cancellationToken) =>
-        await Purge.RemoveAsync(await trash.ListAllAsync(cancellationToken), copies, covers, unitOfWork, cancellationToken);
+        await purge.RemoveAsync(await trash.ListAllAsync(cancellationToken), PurgeKind.Emptied, cancellationToken);
 }
 
 /// <summary>
 /// The daily clean-up: permanently deletes copies that have been in the Trash longer than the retention
 /// period, in every library. It runs with no signed-in user (docs/SPEC.md 12.8).
 /// </summary>
-public sealed class PurgeExpiredTrash(
-    ITrashRepository trash, ICopyRepository copies, ICoverStorage covers, IUnitOfWork unitOfWork, TrashOptions options, TimeProvider time)
+public sealed class PurgeExpiredTrash(ITrashRepository trash, Purge purge, TrashOptions options, TimeProvider time)
 {
     public async Task<int> HandleAsync(CancellationToken cancellationToken)
     {
         var cutoff = time.GetUtcNow().AddDays(-options.RetentionDays);
-        return await Purge.RemoveAsync(await trash.ListExpiredAsync(cutoff, cancellationToken), copies, covers, unitOfWork, cancellationToken);
+        return await purge.RemoveAsync(await trash.ListExpiredAsync(cutoff, cancellationToken), PurgeKind.Automatic, cancellationToken);
     }
 }

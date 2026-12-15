@@ -1,4 +1,6 @@
+using Verso.Application.Activity;
 using Verso.Application.Common;
+using Verso.Domain.Activity;
 using Verso.Domain.Catalog;
 using Verso.Domain.Libraries;
 
@@ -69,9 +71,11 @@ public sealed record ExportDocument(DateTimeOffset ExportedAt, int SchemaVersion
 /// Builds the export of the current library. Takes the list's filter and sort parameters, so "current
 /// filters only" exports exactly what the library page shows, in the same order; with none, everything.
 /// </summary>
-public sealed class ExportCopies(ICopyRepository copies, IEditionRepository editions, ITagRepository tags, TimeProvider time)
+public sealed class ExportCopies(
+    ICopyRepository copies, IEditionRepository editions, ITagRepository tags, IActivityLog activity,
+    IUnitOfWork unitOfWork, TimeProvider time)
 {
-    public async Task<ExportDocument> HandleAsync(CopyListQuery query, CancellationToken cancellationToken)
+    public async Task<ExportDocument> HandleAsync(CopyListQuery query, ExportFileFormat format, CancellationToken cancellationToken)
     {
         var (filter, order) = ListCopies.Validate(query);
         var exportedAt = time.GetUtcNow();
@@ -90,6 +94,15 @@ public sealed class ExportCopies(ICopyRepository copies, IEditionRepository edit
             var names = copy.Tags.Select(t => tagNames.GetValueOrDefault(t.TagId)).OfType<string>();
             return ToExported(copy, edition, names);
         }).ToList();
+
+        // Who exported, in which format, and how many rows (docs/SPEC.md 12.9). Never the data itself.
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.Exported, ActivityEntityType.Library, null,
+                $"Exported {ActivityText.Plural(exported.Count, "copy", "copies")} as {format.ToString().ToUpperInvariant()}")
+            {
+                Details = new ActivityDetails { Count = exported.Count, Format = format.ToString() },
+            }, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ExportDocument(exportedAt, ExportDocument.CurrentSchemaVersion, exported);
     }

@@ -1,5 +1,7 @@
+using Verso.Application.Activity;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
+using Verso.Domain.Activity;
 using Verso.Domain.Common;
 using Verso.Domain.Libraries;
 
@@ -39,7 +41,7 @@ public sealed record CreateCopiesBatchResult(IReadOnlyList<BatchItemResult> Item
 /// </summary>
 public sealed class CreateCopiesBatch(
     ICopyRepository copies, IEditionRepository editions, TagResolver tagResolver, ICurrentLibrary currentLibrary,
-    IUnitOfWork unitOfWork, TimeProvider time)
+    IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public const int MaxItems = 100;
     public const int MaxQuantity = 20;
@@ -69,7 +71,21 @@ public sealed class CreateCopiesBatch(
             }
         }
 
-        return new CreateCopiesBatchResult(results, results.Sum(r => r.CopyIds.Count));
+        var created = results.Sum(r => r.CopyIds.Count);
+        if (created > 0)
+        {
+            // One entry for the whole batch, not one per copy (docs/SPEC.md 12.9). Items are saved one by one
+            // (above), so this entry is the one thing saved last.
+            await activity.RecordAsync(
+                new ActivityRecord(ActivityAction.CopiesAddedInBulk, ActivityEntityType.Copy, null,
+                    $"Added {ActivityText.Plural(created, "copy", "copies")} in a bulk add")
+                {
+                    Details = ActivityDetails.OfCount(created),
+                }, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return new CreateCopiesBatchResult(results, created);
     }
 
     private async Task<IReadOnlyList<Guid>> SaveAsync(Guid libraryId, BatchCopyItem item, CancellationToken cancellationToken)

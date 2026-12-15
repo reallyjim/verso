@@ -8,8 +8,9 @@ public class BootstrapAdminTests
 {
     private readonly FakeUserAccounts _accounts = new();
     private readonly FakeLibraries _libraries = new();
+    private readonly FakeActivityLog _activity = new();
 
-    private BootstrapAdmin Bootstrap() => new(_accounts, _libraries, new FakeUnitOfWork(), new FakeTimeProvider());
+    private BootstrapAdmin Bootstrap() => new(_accounts, _libraries, _activity, new FakeUnitOfWork(), new FakeTimeProvider());
 
     [Fact]
     public async Task Creates_an_admin_who_must_change_the_password_and_gives_them_a_library()

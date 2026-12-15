@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
+using Verso.Application.Activity;
 using Verso.Application.Libraries;
 using Verso.Application.Attention;
 using Verso.Application.Books;
@@ -42,7 +43,10 @@ public static class ApplicationRegistration
         services.AddScoped<RestoreCopy>();
         services.AddScoped<DeleteCopyForever>();
         services.AddScoped<EmptyTrash>();
+        services.AddScoped<Purge>();
         services.AddScoped<PurgeExpiredTrash>();
+        services.AddScoped<ListActivity>();
+        services.AddScoped<PurgeOldActivity>();
         services.AddScoped<GetAttentionCounts>();
         services.AddScoped<GetAttentionCheck>();
         services.AddScoped<ListTags>();

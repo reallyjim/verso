@@ -1,5 +1,7 @@
+using Verso.Application.Activity;
 using Verso.Application.Common;
 using Verso.Application.Covers;
+using Verso.Domain.Activity;
 using Verso.Domain.Catalog;
 
 namespace Verso.Application.Books;
@@ -12,11 +14,15 @@ public sealed class GetEdition(IEditionRepository editions)
 }
 
 /// <summary>Adds a manually entered edition to the shared catalog, without a copy.</summary>
-public sealed class CreateEdition(EditionWriter editionWriter, ICoverQueue coverQueue, IUnitOfWork unitOfWork, TimeProvider time)
+public sealed class CreateEdition(
+    EditionWriter editionWriter, ICoverQueue coverQueue, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<EditionDto> HandleAsync(EditionInput input, CancellationToken cancellationToken)
     {
         var edition = await editionWriter.CreateAsync(input, time.GetUtcNow(), cancellationToken);
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.EditionCreated, ActivityEntityType.Edition, edition.Id,
+                $"Created edition {ActivityText.Quote(edition.Title)}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         QueueCover(coverQueue, edition);
         return edition.ToDto();
@@ -37,7 +43,8 @@ public sealed class CreateEdition(EditionWriter editionWriter, ICoverQueue cover
 /// so one user cannot rewrite books they do not have. To anyone else it is "not found" for writing.
 /// </summary>
 public sealed class UpdateEdition(
-    IEditionRepository editions, ICopyRepository copies, EditionWriter editionWriter, IUnitOfWork unitOfWork, TimeProvider time)
+    IEditionRepository editions, ICopyRepository copies, EditionWriter editionWriter, IActivityLog activity,
+    IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<EditionDto> HandleAsync(Guid id, UpdateEditionCommand command, CancellationToken cancellationToken)
     {
@@ -48,7 +55,9 @@ public sealed class UpdateEdition(
         }
 
         unitOfWork.ExpectVersion(edition, command.Version);
+        var before = ActivityText.EditionSnapshot.Of(edition);
         await editionWriter.UpdateAsync(edition, command.Edition, time.GetUtcNow(), cancellationToken);
+        await CreateCopy.RecordEditionEditAsync(activity, edition, before, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return edition.ToDto();
     }

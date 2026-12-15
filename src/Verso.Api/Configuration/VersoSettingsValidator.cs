@@ -42,6 +42,11 @@ public sealed class VersoSettingsValidator : IValidateOptions<VersoSettings>
             failures.Add($"{VersoSettings.TrashRetentionDaysKey} must be a whole number of days, 1 or more.");
         }
 
+        if (options.ActivityRetentionDays < 1)
+        {
+            failures.Add($"{VersoSettings.ActivityRetentionDaysKey} must be a whole number of days, 1 or more.");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures.Select(f => $"Configuration error: {f}"));

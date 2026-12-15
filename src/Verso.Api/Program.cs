@@ -8,6 +8,7 @@ using Verso.Api.Configuration;
 using Verso.Api.Endpoints;
 using Verso.Api.Hosting;
 using Verso.Application;
+using Verso.Application.Activity;
 using Verso.Application.Trash;
 using Verso.Infrastructure.BookProviders;
 using Verso.Infrastructure.Covers;
@@ -51,6 +52,7 @@ if (!generatingOpenApiDocument)
     builder.Services.AddHostedService<CoversDirectoryCheck>();
     builder.Services.AddHostedService<CoverWorker>();
     builder.Services.AddHostedService<TrashPurgeWorker>();
+    builder.Services.AddHostedService<ActivityRetentionWorker>();
     builder.Services.AddHostedService<AdminBootstrapper>();
 }
 
@@ -62,6 +64,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddVersoPersistence(provider => Settings(provider).ConnectionString());
 builder.Services.AddVersoApplication(provider => new Uri(Settings(provider).AppBaseUrl));
 builder.Services.AddSingleton(provider => new TrashOptions(Settings(provider).TrashRetentionDays));
+builder.Services.AddSingleton(provider => new ActivityOptions(Settings(provider).ActivityRetentionDays));
 builder.Services.AddVersoAuth();
 builder.Services.AddVersoBookProviders(provider =>
 {

@@ -2167,6 +2167,119 @@
         }
       }
     },
+    "/api/admin/activity": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "ListActivity",
+        "parameters": [
+          {
+            "name": "user",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ActivityAction"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ActivityEntityType"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfActivityEntryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/invitations": {
       "get": {
         "tags": [
@@ -2829,6 +2942,141 @@
           }
         }
       },
+      "ActivityAction": {
+        "enum": [
+          "CopyAdded",
+          "CopyEdited",
+          "CopyTrashed",
+          "CopyRestored",
+          "CopyDeletedForever",
+          "CopyPhotoSet",
+          "CopyPhotoRemoved",
+          "CopiesAddedInBulk",
+          "TrashEmptied",
+          "TrashPurged",
+          "EditionCreated",
+          "EditionEdited",
+          "EditionCoverRefreshed",
+          "Exported",
+          "InvitationCreated",
+          "InvitationRevoked",
+          "InvitationAccepted",
+          "UserRoleChanged",
+          "UserDisabled",
+          "UserEnabled",
+          "AdminBootstrapped",
+          "LibraryCreated",
+          "UserMovedToLibrary",
+          "ActivityPurged"
+        ]
+      },
+      "ActivityDetails": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            }
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ActivityEntityType": {
+        "enum": [
+          "Copy",
+          "Edition",
+          "Invitation",
+          "User",
+          "Library"
+        ]
+      },
+      "ActivityEntryDto": {
+        "required": [
+          "id",
+          "occurredAt",
+          "userId",
+          "userEmail",
+          "action",
+          "entityType",
+          "entityId",
+          "summary",
+          "details",
+          "copyPlace"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "userEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "action": {
+            "$ref": "#/components/schemas/ActivityAction"
+          },
+          "entityType": {
+            "$ref": "#/components/schemas/ActivityEntityType"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "details": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ActivityDetails"
+              }
+            ]
+          },
+          "copyPlace": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CopyPlace"
+              }
+            ]
+          }
+        }
+      },
       "AttentionCount": {
         "required": [
           "check",
@@ -3266,6 +3514,13 @@
             ]
           }
         }
+      },
+      "CopyPlace": {
+        "enum": [
+          "InLibrary",
+          "InTrash",
+          null
+        ]
       },
       "CopySort": {
         "enum": [
@@ -4169,6 +4424,31 @@
           }
         }
       },
+      "FieldChange": {
+        "required": [
+          "field",
+          "old",
+          "new"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "old": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "new": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "FindMissingCoversResult": {
         "required": [
           "queued"
@@ -4449,6 +4729,35 @@
           "libraryId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "PagedResultOfActivityEntryDto": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntryDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

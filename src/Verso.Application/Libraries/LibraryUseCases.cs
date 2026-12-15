@@ -1,5 +1,7 @@
 using Verso.Application.Accounts;
+using Verso.Application.Activity;
 using Verso.Application.Common;
+using Verso.Domain.Activity;
 using Verso.Domain.Libraries;
 
 namespace Verso.Application.Libraries;
@@ -14,7 +16,7 @@ public sealed class ListLibraries(ILibraryRepository libraries)
 
 /// <summary>Creates an empty library. Names are unique (ignoring case), so the admin's picker is unambiguous.</summary>
 public sealed class CreateLibrary(
-    ILibraryRepository libraries, ICurrentUser currentUser, IUnitOfWork unitOfWork, TimeProvider time)
+    ILibraryRepository libraries, ICurrentUser currentUser, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<LibrarySummary> HandleAsync(string? name, CancellationToken cancellationToken)
     {
@@ -26,6 +28,9 @@ public sealed class CreateLibrary(
         }
 
         libraries.Add(library);
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.LibraryCreated, ActivityEntityType.Library, library.Id,
+                $"Created the library '{library.Name}'"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new LibrarySummary(library.Id, library.Name, 0, now);
     }
@@ -37,15 +42,16 @@ public sealed class CreateLibrary(
 /// library they are already in changes nothing.
 /// </summary>
 public sealed class MoveUserToLibrary(
-    IUserAccounts accounts, ILibraryRepository libraries, IUnitOfWork unitOfWork, TimeProvider time)
+    IUserAccounts accounts, ILibraryRepository libraries, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<UserSummary> HandleAsync(Guid userId, Guid libraryId, CancellationToken cancellationToken)
     {
-        _ = await accounts.FindAsync(userId, cancellationToken) ?? throw new NotFoundException("User not found.");
+        var user = await accounts.FindAsync(userId, cancellationToken) ?? throw new NotFoundException("User not found.");
         var target = await libraries.FindAsync(libraryId, cancellationToken)
             ?? throw new NotFoundException("Library not found.");
 
         var membership = await libraries.FindMembershipAsync(userId, cancellationToken);
+        var from = user.LibraryName;
         if (membership is null)
         {
             libraries.AddMembership(LibraryMembership.Create(userId, target.Id, time.GetUtcNow()));
@@ -55,6 +61,12 @@ public sealed class MoveUserToLibrary(
             return await accounts.FindAsync(userId, cancellationToken) ?? throw new NotFoundException("User not found.");
         }
 
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.UserMovedToLibrary, ActivityEntityType.User, userId,
+                from is null ? $"Moved {user.Email} to the library '{target.Name}'" : $"Moved {user.Email} from '{from}' to '{target.Name}'")
+            {
+                Details = ActivityDetails.OfChanges([FieldChange.WithValues("Library", from, target.Name)]),
+            }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await accounts.FindAsync(userId, cancellationToken) ?? throw new NotFoundException("User not found.");
     }

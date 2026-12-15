@@ -12,14 +12,15 @@ public class InvitationUseCaseTests
     private readonly FakeUserAccounts _accounts = new();
     private readonly FakeLibraries _libraries = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeActivityLog _activity = new();
     private readonly FakeCurrentUser _admin = new();
     private readonly FakeCurrentLibraryOfUser _adminLibrary = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly AppUrls _urls = new(new Uri("http://verso.local:8080"));
 
-    private CreateInvitation Create() => new(_invitations, _accounts, _admin, _adminLibrary, _unitOfWork, _urls, _time);
+    private CreateInvitation Create() => new(_invitations, _accounts, _admin, _adminLibrary, _activity, _unitOfWork, _urls, _time);
 
-    private AcceptInvitation Accept() => new(_invitations, _accounts, _libraries, _unitOfWork, _time);
+    private AcceptInvitation Accept() => new(_invitations, _accounts, _libraries, _activity, _unitOfWork, _time);
 
     private async Task<string> InviteAsync(string email = "friend@example.com", UserRole role = UserRole.Member)
     {
@@ -104,7 +105,7 @@ public class InvitationUseCaseTests
     public async Task A_revoked_token_is_rejected()
     {
         var token = await InviteAsync();
-        await new RevokeInvitation(_invitations, _unitOfWork, _time).HandleAsync(_invitations.All[0].Id, CancellationToken.None);
+        await new RevokeInvitation(_invitations, _activity, _unitOfWork, _time).HandleAsync(_invitations.All[0].Id, CancellationToken.None);
 
         await Assert.ThrowsAsync<DomainRuleException>(() => Accept().HandleAsync(token, "a-good-long-password", CancellationToken.None));
         Assert.Empty(_accounts.Users);
@@ -132,6 +133,6 @@ public class InvitationUseCaseTests
     public async Task Revoking_an_unknown_invitation_is_not_found()
     {
         await Assert.ThrowsAsync<NotFoundException>(() =>
-            new RevokeInvitation(_invitations, _unitOfWork, _time).HandleAsync(Guid.CreateVersion7(), CancellationToken.None));
+            new RevokeInvitation(_invitations, _activity, _unitOfWork, _time).HandleAsync(Guid.CreateVersion7(), CancellationToken.None));
     }
 }

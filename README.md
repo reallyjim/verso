@@ -34,6 +34,7 @@ a required one is absent. `.env` is git-ignored.
 | `OPENLIBRARY_COVERS_BASE_URL` | No | Replaces `https://covers.openlibrary.org/`; likewise only for end-to-end tests |
 | `COVERS_PATH` | No (default `/data/covers`) | Cover storage directory |
 | `TRASH_RETENTION_DAYS` | No (default `30`) | Days a deleted book stays in the Trash before it is removed for good |
+| `ACTIVITY_RETENTION_DAYS` | No (default `365`) | Days activity log entries are kept before a daily job removes them |
 
 ## Trash and undo
 Deleting a book only moves it to the **Trash**: it keeps its tags, notes, flags and photo, and disappears from
@@ -42,6 +43,16 @@ seconds. **Trash** in the sidebar (Members and Admins) lists deleted books with 
 days left; from there a book can be **restored** exactly as it was, **deleted forever** or the whole Trash
 **emptied** (both ask first). A daily background job removes books that have been in the Trash longer than
 `TRASH_RETENTION_DAYS`, together with their photo file. The edition and its shared cover are never removed.
+
+## Activity log
+**Activity** in the Admin menu (Admins only) shows who changed what and when in the admin's library, newest first:
+books added, edited, trashed, restored and deleted, bulk adds, edition edits, exports, and invitations, role
+changes, disabled accounts, new libraries and moved users. Filter by user (or **System**, for automatic actions
+such as the Trash purge and the first-admin setup), action, kind and date range; the filters are kept in the URL.
+An edit lists the changed fields, with the old and new value for short ones; the text of notes and descriptions,
+passwords and invitation tokens are never stored. A book's detail page has a **History** link (Admins) that opens
+the log for that book. Each entry is saved in the same database transaction as its change, no endpoint can edit or
+delete one, and a daily job removes entries older than `ACTIVITY_RETENTION_DAYS`.
 
 ## Needs attention
 **Needs attention** in the sidebar (Members and Admins) checks the library for gaps: books with no cover, no
@@ -402,7 +413,7 @@ npm run e2e                               # or: E2E_BASE_URL=http://localhost:51
 ```
 
 The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`, `e2e/libraries.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`, `e2e/libraries.spec.ts`, `e2e/activity.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests

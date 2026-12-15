@@ -1,4 +1,5 @@
 using Verso.Application.Accounts;
+using Verso.Application.Activity;
 using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Covers;
@@ -128,6 +129,18 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
 
     // Transactions are the database's job; the integration tests check that a failure rolls back.
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
+}
+
+/// <summary>Keeps what use cases asked to log, so tests can check what was recorded without a database.</summary>
+internal sealed class FakeActivityLog : IActivityLog
+{
+    public List<ActivityRecord> Records { get; } = [];
+
+    public Task RecordAsync(ActivityRecord record, CancellationToken cancellationToken)
+    {
+        Records.Add(record);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeCurrentUser : ICurrentUser

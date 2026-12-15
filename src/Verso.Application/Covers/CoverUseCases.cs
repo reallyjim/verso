@@ -1,5 +1,8 @@
+using Verso.Application.Activity;
 using Verso.Application.Books;
 using Verso.Application.Common;
+
+using Verso.Domain.Activity;
 
 namespace Verso.Application.Covers;
 
@@ -16,7 +19,7 @@ public sealed class GetCover(ICoverStorage storage)
 /// </summary>
 public sealed class SetCopyCover(
     ICopyRepository copies, IEditionRepository editions, ITagRepository tags, CoverImages coverImages,
-    ICoverStorage storage, IUnitOfWork unitOfWork, TimeProvider time)
+    ICoverStorage storage, IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<CopyDto> HandleAsync(Guid copyId, byte[] data, CancellationToken cancellationToken)
     {
@@ -25,6 +28,9 @@ public sealed class SetCopyCover(
 
         var coverId = await coverImages.StoreUploadAsync(data, cancellationToken);
         copy.SetUserCover(coverId, time.GetUtcNow());
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.CopyPhotoSet, ActivityEntityType.Copy, copy.Id,
+                $"Uploaded a photo for copy {ActivityText.Quote(await ActivityText.TitleOfAsync(editions, copy, cancellationToken))}"), cancellationToken);
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -47,7 +53,7 @@ public sealed class SetCopyCover(
 /// <summary>Removes the user's photo of a copy, so the edition's cover (or the placeholder) shows again.</summary>
 public sealed class RemoveCopyCover(
     ICopyRepository copies, IEditionRepository editions, ITagRepository tags, ICoverStorage storage,
-    IUnitOfWork unitOfWork, TimeProvider time)
+    IActivityLog activity, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public async Task<CopyDto> HandleAsync(Guid copyId, CancellationToken cancellationToken)
     {
@@ -55,6 +61,9 @@ public sealed class RemoveCopyCover(
         if (copy.UserCoverImageId is { } old)
         {
             copy.SetUserCover(null, time.GetUtcNow());
+            await activity.RecordAsync(
+                new ActivityRecord(ActivityAction.CopyPhotoRemoved, ActivityEntityType.Copy, copy.Id,
+                    $"Removed the photo of copy {ActivityText.Quote(await ActivityText.TitleOfAsync(editions, copy, cancellationToken))}"), cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await storage.DeleteAsync(old, CancellationToken.None);
         }

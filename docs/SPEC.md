@@ -547,24 +547,28 @@ A record of changes so an Admin can see who did what and when. Visible to **Admi
 **Recorded**
 | Area | Events |
 |---|---|
-| Copies | added, edited (the changed field names, with old and new values for short fields), moved to Trash, restored, deleted forever (by hand) |
+| Copies | added, edited (the changed field names, with old and new values for short fields), moved to Trash, restored, deleted forever (by hand; emptying the Trash is one entry with the count) |
 | Bulk add | one entry per saved batch with the number of copies created, not one entry per copy |
-| Editions | created manually, edited, cover refreshed, photo uploaded or removed |
+| Editions | created manually, edited, cover refreshed |
+| Photos | a copy's own photo uploaded or removed |
 | Automatic purge | one summary entry per run ("Purged 3 copies from the Trash") |
 | Export | who exported, the format and the number of rows |
-| Users and invitations | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap |
+| Users, invitations and libraries | invitation created, revoked or accepted; role changed; user disabled or enabled; first admin created at bootstrap; library created; user moved to another library |
+| Retention | each run of the retention job that removes entries, one System entry per library it removed from |
 
 **System actions.** Automatic actions have no signed-in user: the automatic Trash purge, the activity-log retention job and the first-admin bootstrap. They are recorded with no user (`UserId` and `UserEmail` null) and shown as **System** on the page and in the user filter. Cover lookups done automatically by the cover worker are not recorded.
 
 Not recorded: sign-ins, page views and other reads.
 
 **Rules**
-- An entry is `ActivityEntry` (section 5.2). `Summary` is one readable line, for example "Edited copy 'Dune': Location, Tags". `Details` holds the changed field names and, for short fields only, the old and new values.
+- An entry is `ActivityEntry` (section 5.2). `LibraryId` is the library the event happened in: the signed-in user's, or the library an automatic action ran for, and the page shows only the signed-in admin's library. An invitation being accepted is recorded for the invitee in the library they joined. A user's address is copied into the entry, and there is no foreign key to users, so an entry outlives the account. `Summary` is one readable line, for example "Edited copy 'Dune': Location, Tags". `Details` holds the changed field names and, for short fields only, the old and new values.
 - **Never stored:** passwords, invitation tokens or hashes, anti-forgery tokens, and the text of long fields (notes, descriptions): for those, only the fact that they changed.
 - The application layer writes the entry in the same database transaction as the change, so a change can never be saved without its entry and vice versa. The SPA never writes entries.
+- A save that changes nothing (the form submitted unchanged) writes no entry. Names are clipped to 80 characters in a summary, and a changed value to 100.
+- A bulk add saves its items one by one, so its single entry is saved last, after the copies; every other entry is saved by the same `SaveChanges` as its change (user account changes go through ASP.NET Core Identity, so they are wrapped in one transaction with their entry).
 - The log is append-only: no endpoint edits or deletes entries. Only a daily background job removes entries older than `ACTIVITY_RETENTION_DAYS` (default 365; section 14).
 
-**Page.** Newest first, paged. Filters: user (including System), action type, entity type and date range (kept in the URL). Each row shows the time, the user and the summary, and links to the book if it still exists (or to the Trash if it is trashed). The copy detail page shows a "History" link to Admins that opens the log filtered to that copy (`/admin/activity?entityId={copyId}`). The log is not shown on the Summary page.
+**Page.** Newest first, paged (50 per page). The API takes `user` (a user's ID or `system`), `action`, `entityType`, `entityId`, `from` and `to` (UTC days, both included). Filters: user (including System), action type, entity type and date range (kept in the URL). Each row shows the time, the user and the summary (with the old and new value of each short field that changed), and links to the book if it still exists (or to the Trash if it is trashed). The copy detail page shows a "History" link to Admins that opens the log filtered to that copy (`/admin/activity?entityId={copyId}`). The log is not shown on the Summary page.
 
 ## 13. Export
 

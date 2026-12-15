@@ -32,7 +32,7 @@ public static class ExportEndpoints
         HttpContext context, CancellationToken cancellationToken,
         [FromQuery(Name = "fileFormat")] ExportFileFormat fileFormat = ExportFileFormat.Json)
     {
-        var document = await exportCopies.HandleAsync(parameters.ToQuery(), cancellationToken);
+        var document = await exportCopies.HandleAsync(parameters.ToQuery(), fileFormat, cancellationToken);
         var fileName = ExportCopies.FileName(document.ExportedAt, fileFormat);
 
         // The export holds personal notes and prices: never keep a copy in a shared cache.

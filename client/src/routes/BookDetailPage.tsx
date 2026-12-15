@@ -1,4 +1,4 @@
-import { PencilIcon, Trash2Icon } from 'lucide-react'
+import { HistoryIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -14,6 +14,7 @@ import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
 import { conditionLabels, formatLabels, readingStatusLabels, roleLabels } from '@/features/books/labels'
 import { useRestoreCopy } from '@/features/trash/hooks/useTrash'
 import { useCanEdit } from '@/features/auth/hooks/useCanEdit'
+import { useMe } from '@/features/auth/hooks/useMe'
 import { toast } from '@/lib/toast'
 import { useRequiredParam } from '@/lib/use-required-param'
 
@@ -50,6 +51,7 @@ export function BookNotFound() {
 
 function BookDetail({ copy }: { copy: Copy }) {
   const canEdit = useCanEdit()
+  const isAdmin = useMe().data?.roles.includes('Admin') ?? false
   const restoreCopy = useRestoreCopy()
   const navigate = useNavigate()
   const deleteCopy = useDeleteCopy(copy.id)
@@ -150,6 +152,15 @@ function BookDetail({ copy }: { copy: Copy }) {
                   Edit
                 </Link>
               </Button>
+              {/* The activity log is for Admins; this opens it filtered to this book (docs/SPEC.md 12.9). */}
+              {isAdmin && (
+                <Button asChild variant="outline">
+                  <Link to={`/admin/activity?entityId=${copy.id}`}>
+                    <HistoryIcon aria-hidden="true" />
+                    History
+                  </Link>
+                </Button>
+              )}
               <ConfirmDialog
                 trigger={
                   <Button variant="destructive" disabled={deleteCopy.isPending}>

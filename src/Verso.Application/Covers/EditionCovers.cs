@@ -1,6 +1,8 @@
+using Verso.Application.Activity;
 using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Lookup;
+using Verso.Domain.Activity;
 using Verso.Domain.Catalog;
 
 namespace Verso.Application.Covers;
@@ -108,7 +110,7 @@ public sealed class ResolveEditionCover(
 /// library that owns a copy may ask, like editing the edition.
 /// </summary>
 public sealed class RefreshEditionCover(
-    IEditionRepository editions, ICopyRepository copies, ICoverQueue queue, IUnitOfWork unitOfWork)
+    IEditionRepository editions, ICopyRepository copies, ICoverQueue queue, IActivityLog activity, IUnitOfWork unitOfWork)
 {
     public async Task<EditionDto> HandleAsync(Guid editionId, CancellationToken cancellationToken)
     {
@@ -124,6 +126,9 @@ public sealed class RefreshEditionCover(
         }
 
         edition.RequestCoverLookup();
+        await activity.RecordAsync(
+            new ActivityRecord(ActivityAction.EditionCoverRefreshed, ActivityEntityType.Edition, edition.Id,
+                $"Refreshed the cover of {ActivityText.Quote(edition.Title)}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         queue.Enqueue(edition.Id);
         return edition.ToDto();

@@ -44,6 +44,12 @@ public sealed class VersoSettings
     public const int DefaultTrashRetentionDays = 30;
     public const string TrashRetentionDaysKey = "TRASH_RETENTION_DAYS";
 
+    /// <summary>Days activity log entries are kept (ACTIVITY_RETENTION_DAYS, default 365). Below 1 is invalid.</summary>
+    public int ActivityRetentionDays { get; set; } = DefaultActivityRetentionDays;
+
+    public const int DefaultActivityRetentionDays = 365;
+    public const string ActivityRetentionDaysKey = "ACTIVITY_RETENTION_DAYS";
+
     public string? AdminEmail { get; set; }
     public string? AdminInitialPassword { get; set; }
 
@@ -78,6 +84,9 @@ public sealed class VersoSettings
         TrashRetentionDays = Read(configuration, TrashRetentionDaysKey) is { } days
             ? (int.TryParse(days, out var parsed) ? parsed : 0)
             : DefaultTrashRetentionDays;
+        ActivityRetentionDays = Read(configuration, ActivityRetentionDaysKey) is { } activityDays
+            ? (int.TryParse(activityDays, out var parsedActivity) ? parsedActivity : 0)
+            : DefaultActivityRetentionDays;
         AdminEmail = Read(configuration, "ADMIN_EMAIL");
         AdminInitialPassword = Read(configuration, "ADMIN_INITIAL_PASSWORD");
     }

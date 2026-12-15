@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Verso.Application.Libraries;
 using Verso.Domain.Accounts;
+using Verso.Domain.Activity;
 using Verso.Domain.Catalog;
 using Verso.Domain.Libraries;
 using Verso.Infrastructure.Identity;
@@ -41,6 +42,8 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
     public DbSet<CopyTag> CopyTags => Set<CopyTag>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>
     /// Read by the query filters each time a query runs. EF Core turns this member access into a query
@@ -100,6 +103,8 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
         modelBuilder.Entity<Copy>()
             .HasQueryFilter(LibraryFilter, c => c.LibraryId == CurrentLibraryId)
             .HasQueryFilter(NotTrashedFilter, c => c.DeletedAt == null);
+        // Entries are read per library; only the retention job switches this off.
+        modelBuilder.Entity<ActivityEntry>().HasQueryFilter(LibraryFilter, a => a.LibraryId == CurrentLibraryId);
         modelBuilder.Entity<Tag>().HasQueryFilter(LibraryFilter, t => t.LibraryId == CurrentLibraryId);
         modelBuilder.Entity<CopyTag>().HasQueryFilter(LibraryFilter, ct => ct.LibraryId == CurrentLibraryId);
     }

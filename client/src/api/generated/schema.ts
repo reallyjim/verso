@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invitations": {
         parameters: {
             query?: never;
@@ -591,6 +607,32 @@ export interface components {
             token: string;
             password: string;
         };
+        /** @enum {unknown} */
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityDetails: {
+            changes?: components["schemas"]["FieldChange"][];
+            /** Format: int32 */
+            count?: null | number;
+            format?: null | string;
+        };
+        /** @enum {unknown} */
+        ActivityEntityType: "Copy" | "Edition" | "Invitation" | "User" | "Library";
+        ActivityEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            userId: null | string;
+            userEmail: null | string;
+            action: components["schemas"]["ActivityAction"];
+            entityType: components["schemas"]["ActivityEntityType"];
+            /** Format: uuid */
+            entityId: null | string;
+            summary: string;
+            details: null | components["schemas"]["ActivityDetails"];
+            copyPlace: null | components["schemas"]["CopyPlace"];
+        };
         AttentionCount: {
             check: string;
             /** Format: int32 */
@@ -699,6 +741,8 @@ export interface components {
             personalRating?: null | number;
             personalNotes?: null | string;
         };
+        /** @enum {unknown} */
+        CopyPlace: "InLibrary" | "InTrash" | null;
         /** @enum {unknown} */
         CopySort: "Relevance" | "Title" | "Author" | "Tag" | "PublicationYear" | "DateAdded" | "DateAcquired" | "PageCount" | null;
         CopySummary: {
@@ -898,6 +942,11 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        FieldChange: {
+            field: string;
+            old: null | string;
+            new: null | string;
+        };
         FindMissingCoversResult: {
             /** Format: int32 */
             queued: number;
@@ -978,6 +1027,15 @@ export interface components {
         MoveUserRequest: {
             /** Format: uuid */
             libraryId: string;
+        };
+        PagedResultOfActivityEntryDto: {
+            items: components["schemas"]["ActivityEntryDto"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
         };
         PagedResultOfCopySummary: {
             items: components["schemas"]["CopySummary"][];
@@ -2612,6 +2670,62 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListActivity: {
+        parameters: {
+            query?: {
+                user?: string;
+                action?: components["schemas"]["ActivityAction"];
+                entityType?: components["schemas"]["ActivityEntityType"];
+                entityId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfActivityEntryDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

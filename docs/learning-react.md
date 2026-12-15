@@ -548,3 +548,21 @@ Each card's rows are a separate query with `enabled: open`, so a closed card mak
 
 ### An expandable section: `aria-expanded`
 A card's header is a `<button>` inside the `<h2>` with `aria-expanded` and `aria-controls`, the standard accessible pattern for an accordion; no component library is needed for something this small. The open state is not `useState` but the URL, so a reload keeps the card open. Docs: [Accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/). Demonstrated in `client/src/features/attention/components/AttentionCard.tsx`.
+
+### Overriding a default for one query: `staleTime: 0`
+The app's `QueryClient` treats data as fresh for 30 seconds, so reopening a page inside that window shows the
+cached result without asking the server (think of it as an output cache with a 30 second duration). The
+activity log is written by almost every action in the app and read only on its own page, so rather than add an
+invalidation to every mutation, `useActivityList` sets `staleTime: 0` for itself: the cached rows still show
+instantly, then the query refetches each time the page mounts. The per-query option wins over the client's
+default. Docs: [Important defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults).
+Demonstrated in `client/src/features/activity/hooks/useActivity.ts`.
+
+### Filters as plain labelled controls driven by the URL: `ActivityFilters`
+Each filter is a native `<select>` or `<input type="date">` with a `<label htmlFor>`: no custom widget, so
+keyboard and screen-reader behaviour comes free. They are *controlled* by the URL (`value` comes from the parsed
+view, `onChange` navigates), so there is no `useState` and a shared link reproduces the filtered list. The pure
+`readActivityView` and `writeActivityView` functions do the parsing, like a model binder, and are unit tested
+without rendering. Docs: [Choosing the state structure](https://react.dev/learn/choosing-the-state-structure).
+Demonstrated in `client/src/features/activity/components/ActivityFilters.tsx` and
+`client/src/features/activity/activity-view.ts`.
