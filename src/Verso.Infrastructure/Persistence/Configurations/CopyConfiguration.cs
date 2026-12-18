@@ -82,3 +82,30 @@ internal sealed class CopyTagConfiguration : IEntityTypeConfiguration<CopyTag>
         builder.HasIndex(ct => new { ct.LibraryId, ct.TagId });
     }
 }
+
+internal sealed class DuplicateDismissalConfiguration : IEntityTypeConfiguration<DuplicateDismissal>
+{
+    public void Configure(EntityTypeBuilder<DuplicateDismissal> builder)
+    {
+        builder.ToTable("duplicate_dismissals", t => t.HasCheckConstraint("ck_duplicate_dismissals_order", "copy_a_id < copy_b_id"));
+        builder.HasKey(d => new { d.LibraryId, d.CopyAId, d.CopyBId });
+
+        // Both foreign keys include library_id (like copy_tags), so a pair can only join two copies of one
+        // library, and the database removes the pair when either copy is deleted forever or purged. Soft
+        // deleting a copy (the Trash) leaves the row, so restoring the copy keeps the decision.
+        builder.HasOne<Copy>().WithMany()
+            .HasForeignKey(d => new { d.LibraryId, d.CopyAId })
+            .HasPrincipalKey(c => new { c.LibraryId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Copy>().WithMany()
+            .HasForeignKey(d => new { d.LibraryId, d.CopyBId })
+            .HasPrincipalKey(c => new { c.LibraryId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Who decided. Users are never deleted in v1; if one ever is, the row keeps the decision.
+        builder.HasOne<VersoUser>().WithMany().HasForeignKey(d => d.DismissedByUserId).OnDelete(DeleteBehavior.Restrict);
+
+        // Finding every decision about one copy (the key's leading columns cover copy A).
+        builder.HasIndex(d => new { d.LibraryId, d.CopyBId });
+    }
+}

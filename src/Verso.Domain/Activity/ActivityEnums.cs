@@ -34,6 +34,8 @@ public enum ActivityAction
     TagRenamed,
     TagsMerged,
     TagDeleted,
+    DuplicatesDismissed,
+    DuplicateDismissalUndone,
     UserMovedToLibrary,
     ActivityPurged,
 }

@@ -83,10 +83,7 @@ export function AttentionCard({
                 <ul className="divide-y">
                   {check === 'possible-duplicates'
                     ? rows.data.groups.map((group) => (
-                        <DuplicateGroupRow
-                          key={group.editions.map((e) => e.editionId).join()}
-                          group={group}
-                        />
+                        <DuplicateGroupRow key={group.copies.map((c) => c.copyId).join()} group={group} />
                       ))
                     : rows.data.copies.map((copy) => (
                         <AttentionRow key={copy.id} check={check} copy={copy} />

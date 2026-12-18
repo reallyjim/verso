@@ -64,11 +64,15 @@ delete one, and a daily job removes entries older than `ACTIVITY_RETENTION_DAYS`
 
 ## Needs attention
 **Needs attention** in the sidebar (Members and Admins) checks the library for gaps: books with no cover, no
-publication year or no format, signed books with no notes, and possible duplicates (editions with the same title
-and first author but different ISBNs, which is often a legitimate hardcover and paperback pair). Each check is a
-card with a count; open one to see its books ten at a time, each with an **Edit** link (and **Refresh cover** for
-missing covers). Search, filters and sort narrow every card at once, and the checks you show, the open cards and
-their pages are kept in the URL. Nothing is changed automatically, and fixing a book removes it from its list.
+publication year or no format, signed books with no notes, and possible duplicates (the same edition owned twice,
+or records without an ISBN that share a title, first author and format; different ISBNs never match, so a hardcover
+and a paperback are not flagged). Each check is a card with a count; open one to see its books ten at a time, each
+with an **Edit** link (and **Refresh cover** for missing covers). A duplicate group lists its copies side by side
+(ISBN, format, year, publisher, location, tags, date added, notes) with two ways to resolve it: **Both are real**
+hides the group (a toast offers Undo for 10 seconds, and a new matching copy brings it back), or **Delete** on the
+copy you do not want sends it to the Trash. There is no merge. Search, filters and sort narrow every card at once,
+and the checks you show, the open cards and their pages are kept in the URL. Nothing else is changed
+automatically, and fixing a book removes it from its list.
 
 ## Covers
 A cover is looked up in the background, so adding a book never waits for it: the book appears at once with a

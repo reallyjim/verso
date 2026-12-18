@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attention/duplicate-dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DismissDuplicates"];
+        delete: operations["UndoDuplicateDismissal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trash": {
         parameters: {
             query?: never;
@@ -704,7 +720,7 @@ export interface components {
             password: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopySignatureImageSet" | "CopySignatureImageRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "TagRenamed" | "TagsMerged" | "TagDeleted" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopySignatureImageSet" | "CopySignatureImageRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "TagRenamed" | "TagsMerged" | "TagDeleted" | "DuplicatesDismissed" | "DuplicateDismissalUndone" | "UserMovedToLibrary" | "ActivityPurged";
         ActivityDetails: {
             changes?: components["schemas"]["FieldChange"][];
             /** Format: int32 */
@@ -896,7 +912,9 @@ export interface components {
         CreateLibraryRequest: {
             name: string;
         };
-        DuplicateEdition: {
+        DuplicateCopy: {
+            /** Format: uuid */
+            copyId: string;
             /** Format: uuid */
             editionId: string;
             title: string;
@@ -905,15 +923,22 @@ export interface components {
             publicationYear: null | number;
             format: null | components["schemas"]["BookFormat"];
             publisher: null | string;
-            /** Format: int32 */
-            copies: number;
+            location: null | string;
+            tags: string[];
+            /** Format: date-time */
+            createdAt: string;
+            hasNotes: boolean;
             /** Format: uuid */
-            firstCopyId: string;
+            coverImageId: null | string;
+            coverStatus: components["schemas"]["CoverStatus"];
+        };
+        DuplicateDismissalRequest: {
+            copyIds: string[];
         };
         DuplicateGroup: {
             title: string;
             authors: string;
-            editions: components["schemas"]["DuplicateEdition"][];
+            copies: components["schemas"]["DuplicateCopy"][];
         };
         EditionDto: {
             /** Format: uuid */
@@ -2352,6 +2377,111 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DismissDuplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateDismissalRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UndoDuplicateDismissal: {
+        parameters: {
+            query: {
+                copyIds: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

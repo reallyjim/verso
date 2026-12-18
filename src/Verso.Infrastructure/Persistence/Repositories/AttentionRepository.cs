@@ -3,6 +3,7 @@ using Verso.Application.Attention;
 using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Domain.Catalog;
+using Verso.Domain.Libraries;
 
 namespace Verso.Infrastructure.Persistence.Repositories;
 
@@ -32,12 +33,10 @@ internal sealed class AttentionRepository(VersoDbContext db) : IAttentionReposit
     {
         // One context cannot run two queries at once, so the counts are awaited one after the other.
         var counts = new Dictionary<AttentionCheck, int>();
-        foreach (var check in AttentionChecks.All.Where(c => c != AttentionCheck.PossibleDuplicates))
+        foreach (var check in AttentionChecks.All.Where(c => c != AttentionCheck.PossibleDuplicates)) // duplicates: DuplicateGroups
         {
             counts[check] = await Matching(check, filter).CountAsync(cancellationToken);
         }
-
-        counts[AttentionCheck.PossibleDuplicates] = await DuplicateGroups(filter).CountAsync(cancellationToken);
         return counts;
     }
 
@@ -52,106 +51,65 @@ internal sealed class AttentionRepository(VersoDbContext db) : IAttentionReposit
         return new PagedResult<CopySummary>(items, total, paging.Page, paging.PageSize);
     }
 
-    /// <summary>One row per matching copy with the keys that make two editions "the same book".</summary>
-    private IQueryable<DuplicateRow> DuplicateRows(CopyFilter filter) =>
-        CopySearchQuery.Apply(db, filter).Select(x => new DuplicateRow
-        {
-            CopyId = x.Copy.Id,
-            CreatedAt = x.Copy.CreatedAt,
-            EditionId = x.Edition.Id,
-            Title = x.Edition.Title,
-            AuthorNames = x.Edition.AuthorNames,
-            SortName = x.Edition.PrimaryAuthorSortName,
-            Isbn13 = x.Edition.Isbn13,
-            Publisher = x.Edition.Publisher,
-            Year = x.Edition.PublicationYear,
-            Format = x.Edition.Format,
-            TitleKey = AttentionFunctions.MatchKey(x.Edition.Title, true),
-            AuthorKey = AttentionFunctions.MatchKey(x.Edition.PrimaryAuthorSortName, false),
-        });
-
-    /// <summary>
-    /// Two or more different editions with the same title key and first-author key. Editions are different
-    /// rows, so they have different ISBNs (or none): a copy-level duplicate of one edition is not listed.
-    /// </summary>
-    private IQueryable<IGrouping<DuplicateKey, DuplicateRow>> DuplicateGroups(CopyFilter filter) =>
-        DuplicateRows(filter)
-            .GroupBy(r => new DuplicateKey { TitleKey = r.TitleKey, AuthorKey = r.AuthorKey })
-            .Where(g => g.Select(r => r.EditionId).Distinct().Count() > 1);
-
-    public async Task<PagedResult<DuplicateGroup>> ListDuplicatesAsync(
-        CopyFilter filter, CopyOrder order, Paging paging, CancellationToken cancellationToken)
-    {
-        var groups = DuplicateGroups(filter);
-        var total = await groups.CountAsync(cancellationToken);
-
-        // A group is placed by its first member in the chosen order: the smallest value ascending, the
-        // largest descending. Groups without a value (no year, no author) go last either way.
-        var desc = order.Direction == SortDirection.Desc;
-        var ordered = order.Sort switch
-        {
-            CopySort.Title => desc ? groups.OrderByDescending(g => g.Max(r => r.Title)) : groups.OrderBy(g => g.Min(r => r.Title)),
-            CopySort.Author => desc
-                ? groups.OrderBy(g => g.Max(r => r.SortName) == null).ThenByDescending(g => g.Max(r => r.SortName))
-                : groups.OrderBy(g => g.Min(r => r.SortName) == null).ThenBy(g => g.Min(r => r.SortName)),
-            CopySort.PublicationYear => desc
-                ? groups.OrderBy(g => g.Max(r => r.Year) == null).ThenByDescending(g => g.Max(r => r.Year))
-                : groups.OrderBy(g => g.Min(r => r.Year) == null).ThenBy(g => g.Min(r => r.Year)),
-            _ => desc ? groups.OrderByDescending(g => g.Max(r => r.CreatedAt)) : groups.OrderBy(g => g.Min(r => r.CreatedAt)),
-        };
-        var keys = await ordered.ThenBy(g => g.Key.TitleKey).ThenBy(g => g.Key.AuthorKey)
-            .Skip(paging.Skip).Take(paging.PageSize)
-            .Select(g => g.Key)
+    public async Task<IReadOnlyList<DuplicateCandidate>> DuplicateCandidatesAsync(CopyFilter filter, CancellationToken cancellationToken) =>
+        await CopySearchQuery.Apply(db, filter).Select(x => new DuplicateCandidate(
+                x.Copy.Id, x.Edition.Id, x.Edition.Isbn13 != null,
+                AttentionFunctions.MatchKey(x.Edition.Title, true), AttentionFunctions.MatchKey(x.Edition.PrimaryAuthorSortName, false),
+                x.Edition.Format, x.Edition.Title, x.Edition.AuthorNames, x.Edition.PrimaryAuthorSortName,
+                x.Edition.PublicationYear, x.Copy.CreatedAt))
             .ToListAsync(cancellationToken);
-        if (keys.Count == 0)
-        {
-            return new PagedResult<DuplicateGroup>([], total, paging.Page, paging.PageSize);
-        }
 
-        // The members of just these groups. Composite keys cannot be matched in SQL with Contains, so the
-        // title keys narrow the query and the author key is checked here.
-        var titleKeys = keys.Select(k => k.TitleKey).Distinct().ToList();
-        var members = (await DuplicateRows(filter).Where(r => titleKeys.Contains(r.TitleKey)).ToListAsync(cancellationToken))
-            .ToLookup(r => (r.TitleKey, r.AuthorKey));
+    public async Task<IReadOnlySet<(Guid A, Guid B)>> DismissedPairsAsync(CancellationToken cancellationToken) =>
+        (await db.DuplicateDismissals.Select(d => new { d.CopyAId, d.CopyBId }).ToListAsync(cancellationToken))
+        .Select(d => (d.CopyAId, d.CopyBId)).ToHashSet();
 
-        var items = keys.Select(key =>
-        {
-            var editions = members[(key.TitleKey, key.AuthorKey)]
-                .GroupBy(r => r.EditionId)
-                .Select(g =>
-                {
-                    var first = g.OrderBy(r => r.CreatedAt).ThenBy(r => r.CopyId).First();
-                    return new DuplicateEdition(
-                        g.Key, first.Title, first.Isbn13, first.Year, first.Format, first.Publisher, g.Count(), first.CopyId);
-                })
-                .OrderBy(e => e.PublicationYear is null).ThenBy(e => e.PublicationYear).ThenBy(e => e.Title).ThenBy(e => e.EditionId)
-                .ToList();
-            var named = members[(key.TitleKey, key.AuthorKey)].First();
-            return new DuplicateGroup(editions[0].Title, named.AuthorNames, editions);
-        }).ToList();
-        return new PagedResult<DuplicateGroup>(items, total, paging.Page, paging.PageSize);
+    public async Task<IReadOnlyList<DuplicateCopy>> DuplicateCopiesAsync(IReadOnlyCollection<Guid> copyIds, CancellationToken cancellationToken)
+    {
+        var ids = copyIds.ToList();
+        var rows = await db.Copies.Where(c => ids.Contains(c.Id))
+            .Join(db.Editions, c => c.EditionId, e => e.Id, (c, e) => new
+            {
+                c.Id, e.Title, e.Isbn13, e.PublicationYear, e.Format, e.Publisher, c.Location, c.CreatedAt, e.CoverImageId,
+                CoverImage = c.UserCoverImageId, e.CoverStatus, c.PersonalNotes, c.SignedNotes, EditionId = e.Id,
+            })
+            .ToListAsync(cancellationToken);
+        var tags = (await db.CopyTags.Where(ct => ids.Contains(ct.CopyId))
+                .Join(db.Tags, ct => ct.TagId, t => t.Id, (ct, t) => new { ct.CopyId, t.Name })
+                .ToListAsync(cancellationToken))
+            .ToLookup(x => x.CopyId, x => x.Name);
+        return [.. rows.Select(r => new DuplicateCopy(
+            r.Id, r.EditionId, r.Title, r.Isbn13, r.PublicationYear, r.Format, r.Publisher, r.Location,
+            [.. tags[r.Id].Order(StringComparer.OrdinalIgnoreCase)], r.CreatedAt,
+            r.PersonalNotes != null || r.SignedNotes != null,
+            r.CoverImage ?? r.CoverImageId, r.CoverImage != null ? CoverStatus.Found : r.CoverStatus))];
     }
 
-    /// <summary>Settable properties (not a constructor), so EF Core can group, sort and project over it.</summary>
-    private sealed class DuplicateRow
+    public async Task<IReadOnlySet<Guid>> LiveCopyIdsAsync(IReadOnlyCollection<Guid> copyIds, CancellationToken cancellationToken)
     {
-        public required Guid CopyId { get; init; }
-        public required DateTimeOffset CreatedAt { get; init; }
-        public required Guid EditionId { get; init; }
-        public required string Title { get; init; }
-        public required string AuthorNames { get; init; }
-        public required string? SortName { get; init; }
-        public required string? Isbn13 { get; init; }
-        public required string? Publisher { get; init; }
-        public required int? Year { get; init; }
-        public required BookFormat? Format { get; init; }
-        public required string TitleKey { get; init; }
-        public required string AuthorKey { get; init; }
+        var ids = copyIds.ToList();
+        return (await db.Copies.Where(c => ids.Contains(c.Id)).Select(c => c.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    private sealed class DuplicateKey
+    public async Task<int> AddDismissalsAsync(
+        IReadOnlyCollection<(Guid A, Guid B)> pairs, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        public required string TitleKey { get; init; }
-        public required string AuthorKey { get; init; }
+        var libraryId = db.CurrentLibraryId ?? throw new InvalidOperationException("No current library.");
+        var ids = pairs.SelectMany(p => new[] { p.A, p.B }).Distinct().ToList();
+        var existing = (await db.DuplicateDismissals.Where(d => ids.Contains(d.CopyAId) && ids.Contains(d.CopyBId))
+                .Select(d => new { d.CopyAId, d.CopyBId }).ToListAsync(cancellationToken))
+            .Select(d => (d.CopyAId, d.CopyBId)).ToHashSet();
+        var missing = pairs.Where(p => !existing.Contains(p)).ToList();
+        db.DuplicateDismissals.AddRange(missing.Select(p => DuplicateDismissal.Create(libraryId, p.A, p.B, userId, now)));
+        return missing.Count;
+    }
+
+    public async Task<int> RemoveDismissalsAsync(IReadOnlyCollection<(Guid A, Guid B)> pairs, CancellationToken cancellationToken)
+    {
+        var ids = pairs.SelectMany(p => new[] { p.A, p.B }).Distinct().ToList();
+        var wanted = pairs.ToHashSet();
+        var rows = (await db.DuplicateDismissals.Where(d => ids.Contains(d.CopyAId) && ids.Contains(d.CopyBId)).ToListAsync(cancellationToken))
+            .Where(d => wanted.Contains((d.CopyAId, d.CopyBId))).ToList();
+        db.DuplicateDismissals.RemoveRange(rows);
+        return rows.Count;
     }
 }

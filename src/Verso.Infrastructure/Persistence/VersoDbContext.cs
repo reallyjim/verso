@@ -41,6 +41,8 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
 
     public DbSet<CopyTag> CopyTags => Set<CopyTag>();
 
+    public DbSet<DuplicateDismissal> DuplicateDismissals => Set<DuplicateDismissal>();
+
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
@@ -107,5 +109,6 @@ public sealed class VersoDbContext(DbContextOptions<VersoDbContext> options, ICu
         modelBuilder.Entity<ActivityEntry>().HasQueryFilter(LibraryFilter, a => a.LibraryId == CurrentLibraryId);
         modelBuilder.Entity<Tag>().HasQueryFilter(LibraryFilter, t => t.LibraryId == CurrentLibraryId);
         modelBuilder.Entity<CopyTag>().HasQueryFilter(LibraryFilter, ct => ct.LibraryId == CurrentLibraryId);
+        modelBuilder.Entity<DuplicateDismissal>().HasQueryFilter(LibraryFilter, d => d.LibraryId == CurrentLibraryId);
     }
 }

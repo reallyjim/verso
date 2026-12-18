@@ -1,15 +1,20 @@
 import { Link } from 'react-router'
-import { RefreshCwIcon } from 'lucide-react'
+import { CheckIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import type { components } from '@/api/generated/schema'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { BookCover } from '@/features/books/components/BookCover'
+import { useDeleteCopy } from '@/features/books/hooks/useCopyMutations'
 import { useRefreshEditionCover } from '@/features/books/hooks/useCoverMutations'
+import { useDismissDuplicates, useUndoDuplicateDismissal } from '@/features/attention/hooks/useAttention'
+import { useRestoreCopy } from '@/features/trash/hooks/useTrash'
 import { checkInfo, type CheckKey } from '@/features/attention/attention-view'
 import { formatLabels } from '@/features/books/labels'
 import { toast } from '@/lib/toast'
 
 type CopySummary = components['schemas']['CopySummary']
 type DuplicateGroup = components['schemas']['DuplicateGroup']
+type DuplicateCopy = components['schemas']['DuplicateCopy']
 
 /** One book that has a gap: its cover, what it is, what is missing, and a link to its edit page to fix it. */
 export function AttentionRow({ check, copy }: { check: CheckKey; copy: CopySummary }) {
@@ -59,36 +64,162 @@ function RefreshCoverButton({ editionId, title }: { editionId: string; title: st
   )
 }
 
-/** A set of editions that share a title and first author: each edition links to its first copy. */
+/** How long the "marked" and "deleted" toasts offer Undo (docs/SPEC.md 12.7 and 12.8). */
+const UNDO_MS = 10_000
+
+/**
+ * A group of copies that look like one book entered twice, side by side so you can compare them and decide
+ * (docs/SPEC.md 12.7). There are two ways out and no merge: "Both are real" (the copies stay, and the group
+ * is hidden until another matching copy is added) or Delete on the copy you do not want (it goes to the Trash).
+ */
 export function DuplicateGroupRow({ group }: { group: DuplicateGroup }) {
+  const dismiss = useDismissDuplicates()
+  const undo = useUndoDuplicateDismissal()
+  const copyIds = group.copies.map((copy) => copy.copyId)
+
+  const onDismiss = () => {
+    dismiss.mutate(copyIds, {
+      onSuccess: () => {
+        // Undo is a second request that removes the decision again; both invalidate ['attention'], so the
+        // group comes back on its own.
+        toast({
+          title: 'Marked as not duplicates',
+          description: group.title,
+          duration: UNDO_MS,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              undo.mutate(copyIds, {
+                onError: (error) => {
+                  toast({ variant: 'destructive', title: 'Could not undo', description: error.message })
+                },
+              })
+            },
+          },
+        })
+      },
+      onError: (error) => {
+        toast({ variant: 'destructive', title: 'Could not save the decision', description: error.message })
+      },
+    })
+  }
+
   return (
     <li className="py-3">
-      <p className="font-medium">{group.title}</p>
-      <p className="mb-2 text-sm text-muted-foreground">{group.authors || 'Unknown author'}</p>
-      <ul className="flex flex-col gap-1 border-l-2 pl-3">
-        {group.editions.map((edition) => (
-          <li key={edition.editionId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>
-              {[
-                edition.isbn13 ?? 'No ISBN',
-                edition.format ? formatLabels[edition.format] : null,
-                edition.publicationYear,
-                edition.publisher,
-                `${String(edition.copies)} ${edition.copies === 1 ? 'copy' : 'copies'}`,
-              ]
-                .filter((part) => part !== null && part !== '')
-                .join(' · ')}
-            </span>
-            <Link
-              to={`/books/${edition.firstCopyId}`}
-              className="text-primary underline-offset-4 hover:underline"
-              aria-label={`View ${edition.title} (${edition.isbn13 ?? 'no ISBN'})`}
-            >
-              View
-            </Link>
-          </li>
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-medium">{group.title}</p>
+          <p className="text-sm text-muted-foreground">{group.authors || 'Unknown author'}</p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={dismiss.isPending}
+          aria-label={`${group.copies.length > 2 ? 'All are real' : 'Both are real'}: ${group.title}`}
+          onClick={onDismiss}
+        >
+          <CheckIcon aria-hidden="true" />
+          {group.copies.length > 2 ? 'All are real' : 'Both are real'}
+        </Button>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {group.copies.map((copy) => (
+          <DuplicateCopyCard key={copy.copyId} copy={copy} />
         ))}
       </ul>
+    </li>
+  )
+}
+
+/** One copy of a group: what you compare to decide which to keep, with Edit and Delete. */
+function DuplicateCopyCard({ copy }: { copy: DuplicateCopy }) {
+  const restore = useRestoreCopy()
+  const deleteCopy = useDeleteCopy(copy.copyId)
+
+  const onDelete = () => {
+    deleteCopy.mutate(undefined, {
+      onSuccess: () => {
+        toast({
+          title: 'Book deleted',
+          description: copy.title,
+          duration: UNDO_MS,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              restore.mutate(copy.copyId, {
+                onError: (error) => {
+                  toast({
+                    variant: 'destructive',
+                    title: 'Could not restore the book',
+                    description: error.message,
+                  })
+                },
+              })
+            },
+          },
+        })
+      },
+      onError: (error) => {
+        toast({ variant: 'destructive', title: 'Could not delete the book', description: error.message })
+      },
+    })
+  }
+
+  const details: [string, string][] = [
+    ['ISBN', copy.isbn13 ?? 'No ISBN'],
+    ['Format', copy.format ? formatLabels[copy.format] : '—'],
+    ['Year', copy.publicationYear === null ? '—' : String(copy.publicationYear)],
+    ['Publisher', copy.publisher ?? '—'],
+    ['Location', copy.location ?? '—'],
+    ['Tags', copy.tags.length > 0 ? copy.tags.join(', ') : '—'],
+    ['Added', new Date(copy.createdAt).toLocaleDateString()],
+    ['Notes', copy.hasNotes ? 'Has notes' : 'None'],
+  ]
+
+  return (
+    <li className="flex gap-3 rounded-md border p-3">
+      <div className="w-12 shrink-0">
+        <BookCover coverId={copy.coverImageId} title={copy.title} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+          {details.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to={`/books/${copy.copyId}/edit`}
+              aria-label={`Edit ${copy.title} (${copy.isbn13 ?? 'no ISBN'})`}
+            >
+              Edit
+            </Link>
+          </Button>
+          <ConfirmDialog
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={deleteCopy.isPending}
+                aria-label={`Delete ${copy.title} (${copy.isbn13 ?? 'no ISBN'})`}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Delete
+              </Button>
+            }
+            title="Delete this copy?"
+            description={`${copy.title} moves to the Trash. You can undo it for a few seconds, or restore it from the Trash later.`}
+            confirmLabel="Delete"
+            onConfirm={onDelete}
+          />
+        </div>
+      </div>
     </li>
   )
 }

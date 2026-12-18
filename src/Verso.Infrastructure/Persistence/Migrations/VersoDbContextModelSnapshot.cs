@@ -721,6 +721,43 @@ namespace Verso.Infrastructure.Persistence.Migrations
                     b.ToTable("copy_tags", (string)null);
                 });
 
+            modelBuilder.Entity("Verso.Domain.Libraries.DuplicateDismissal", b =>
+                {
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_id");
+
+                    b.Property<Guid>("CopyAId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copy_a_id");
+
+                    b.Property<Guid>("CopyBId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copy_b_id");
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dismissed_at");
+
+                    b.Property<Guid>("DismissedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dismissed_by_user_id");
+
+                    b.HasKey("LibraryId", "CopyAId", "CopyBId")
+                        .HasName("pk_duplicate_dismissals");
+
+                    b.HasIndex("DismissedByUserId")
+                        .HasDatabaseName("ix_duplicate_dismissals_dismissed_by_user_id");
+
+                    b.HasIndex("LibraryId", "CopyBId")
+                        .HasDatabaseName("ix_duplicate_dismissals_library_id_copy_b_id");
+
+                    b.ToTable("duplicate_dismissals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_duplicate_dismissals_order", "copy_a_id < copy_b_id");
+                        });
+                });
+
             modelBuilder.Entity("Verso.Domain.Libraries.Library", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1040,6 +1077,32 @@ namespace Verso.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_copy_tags_tags_library_id_tag_id");
+                });
+
+            modelBuilder.Entity("Verso.Domain.Libraries.DuplicateDismissal", b =>
+                {
+                    b.HasOne("Verso.Infrastructure.Identity.VersoUser", null)
+                        .WithMany()
+                        .HasForeignKey("DismissedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_duplicate_dismissals_users_dismissed_by_user_id");
+
+                    b.HasOne("Verso.Domain.Libraries.Copy", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId", "CopyAId")
+                        .HasPrincipalKey("LibraryId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_duplicate_dismissals_copies_library_id_copy_a_id");
+
+                    b.HasOne("Verso.Domain.Libraries.Copy", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId", "CopyBId")
+                        .HasPrincipalKey("LibraryId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_duplicate_dismissals_copies_library_id_copy_b_id");
                 });
 
             modelBuilder.Entity("Verso.Domain.Libraries.Library", b =>

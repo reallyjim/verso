@@ -36,6 +36,8 @@ public class RoleAuthorizationTests(PostgresDatabase database) : ApiTestBase(dat
         { "GET", "/api/export" },
         { "GET", "/api/attention" },
         { "GET", "/api/attention/no-year" },
+        { "POST", "/api/attention/duplicate-dismissals" },
+        { "DELETE", "/api/attention/duplicate-dismissals" },
         { "GET", "/api/trash" },
         { "POST", $"/api/trash/{Id}/restore" },
         { "DELETE", $"/api/trash/{Id}" },

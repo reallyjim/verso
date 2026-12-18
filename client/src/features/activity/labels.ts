@@ -34,6 +34,8 @@ export const actionLabels: Record<ActivityAction, string> = {
   TagRenamed: 'Tag renamed',
   TagsMerged: 'Tags merged',
   TagDeleted: 'Tag deleted',
+  DuplicatesDismissed: 'Marked as not duplicates',
+  DuplicateDismissalUndone: 'Not-duplicates undone',
   UserMovedToLibrary: 'User moved',
   ActivityPurged: 'Old entries removed',
 }

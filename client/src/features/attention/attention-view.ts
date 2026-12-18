@@ -47,7 +47,7 @@ export const checkInfo: Record<CheckKey, { title: string; explanation: string; p
   'possible-duplicates': {
     title: 'Possible duplicates',
     explanation:
-      'Editions with the same title and first author but different ISBNs. Often legitimate, such as a hardcover and a paperback: take a look.',
+      'Books that look like one book entered twice: the same edition owned twice, or records without an ISBN that share a title, first author and format. Different ISBNs never match. Compare the copies, then keep both or delete one.',
     problem: 'Possible duplicate',
   },
 }

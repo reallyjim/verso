@@ -1529,6 +1529,124 @@
         }
       }
     },
+    "/api/attention/duplicate-dismissals": {
+      "post": {
+        "tags": [
+          "Attention"
+        ],
+        "operationId": "DismissDuplicates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDismissalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Attention"
+        ],
+        "operationId": "UndoDuplicateDismissal",
+        "parameters": [
+          {
+            "name": "copyIds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/trash": {
       "get": {
         "tags": [
@@ -3572,6 +3690,8 @@
           "TagRenamed",
           "TagsMerged",
           "TagDeleted",
+          "DuplicatesDismissed",
+          "DuplicateDismissalUndone",
           "UserMovedToLibrary",
           "ActivityPurged"
         ]
@@ -4371,19 +4491,28 @@
           }
         }
       },
-      "DuplicateEdition": {
+      "DuplicateCopy": {
         "required": [
+          "copyId",
           "editionId",
           "title",
           "isbn13",
           "publicationYear",
           "format",
           "publisher",
-          "copies",
-          "firstCopyId"
+          "location",
+          "tags",
+          "createdAt",
+          "hasNotes",
+          "coverImageId",
+          "coverStatus"
         ],
         "type": "object",
         "properties": {
+          "copyId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "editionId": {
             "type": "string",
             "format": "uuid"
@@ -4420,13 +4549,49 @@
               "string"
             ]
           },
-          "copies": {
-            "type": "integer",
-            "format": "int32"
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
-          "firstCopyId": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
             "type": "string",
+            "format": "date-time"
+          },
+          "hasNotes": {
+            "type": "boolean"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
+          },
+          "coverStatus": {
+            "$ref": "#/components/schemas/CoverStatus"
+          }
+        }
+      },
+      "DuplicateDismissalRequest": {
+        "required": [
+          "copyIds"
+        ],
+        "type": "object",
+        "properties": {
+          "copyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -4434,7 +4599,7 @@
         "required": [
           "title",
           "authors",
-          "editions"
+          "copies"
         ],
         "type": "object",
         "properties": {
@@ -4444,10 +4609,10 @@
           "authors": {
             "type": "string"
           },
-          "editions": {
+          "copies": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DuplicateEdition"
+              "$ref": "#/components/schemas/DuplicateCopy"
             }
           }
         }

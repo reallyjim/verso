@@ -57,6 +57,9 @@ public static class ApplicationRegistration
         services.AddScoped<PurgeOldActivity>();
         services.AddScoped<GetAttentionCounts>();
         services.AddScoped<GetAttentionCheck>();
+        services.AddScoped<DuplicateGroups>();
+        services.AddScoped<DismissDuplicates>();
+        services.AddScoped<UndoDuplicateDismissal>();
         services.AddScoped<ListTags>();
         services.AddScoped<GetFacets>();
         services.AddScoped<GetSummary>();
