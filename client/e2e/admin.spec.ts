@@ -45,6 +45,25 @@ test('revoke an unused invitation', async ({ page, browser }) => {
   await expect(invitee.getByText('This invitation has been revoked.')).toBeVisible()
 })
 
+test('re-invite someone whose invitation was revoked', async ({ page, browser }) => {
+  const email = `again-${String(Date.now())}${String(Math.floor(Math.random() * 1000))}@verso.test`
+  await signIn(page)
+  const oldPath = await invite(page, email)
+  const row = page.getByRole('table', { name: 'Invitations' }).getByRole('row', { name: new RegExp(email) })
+  await row.getByRole('button', { name: `Revoke invitation for ${email}` }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click()
+  await expect(row).toContainText('Revoked')
+
+  await row.getByRole('button', { name: `Re-invite ${email}` }).click()
+  await expect(page.getByText(`Invitation for ${email} created`)).toBeVisible()
+  const newPath = new URL(await page.getByLabel('Invitation link').inputValue())
+  const invitee = await (await browser.newContext()).newPage()
+  await invitee.goto(oldPath)
+  await expect(invitee.getByText('This invitation has been revoked.')).toBeVisible()
+  await invitee.goto(newPath.pathname + newPath.search)
+  await expect(invitee.getByLabel('Password', { exact: true })).toBeVisible()
+})
+
 test('disable an account, so it cannot sign in, then enable it again', async ({ page, browser }) => {
   const email = `disabled-${String(Date.now())}${String(Math.floor(Math.random() * 1000))}@verso.test`
   await signIn(page)

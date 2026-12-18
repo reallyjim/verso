@@ -148,6 +148,99 @@ public class InvitationApiTests(PostgresDatabase database) : ApiTestBase(databas
         Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/api/auth/invitations/{second}")).StatusCode);
     }
 
+    private static async Task<string> InvitationIdAsync(HttpClient admin, string email) =>
+        (await ReadJsonAsync(await admin.GetAsync("/api/admin/invitations?pageSize=100"))).GetProperty("items").EnumerateArray()
+            .First(i => i.GetProperty("email").GetString() == email).GetProperty("id").GetString()!;
+
+    private static string TokenOf(System.Text.Json.JsonElement created) =>
+        Uri.UnescapeDataString(new Uri(created.GetProperty("link").GetString()!).Query.Split("token=")[1]);
+
+    [Fact]
+    public async Task An_expired_invitation_can_be_sent_again_with_the_same_role_and_works_once()
+    {
+        var admin = await AdminClientAsync();
+        var expired = await InviteAsync(admin, "friend@verso.test", "Viewer");
+        var id = await InvitationIdAsync(admin, "friend@verso.test");
+        Time.Advance(TimeSpan.FromDays(8));
+        admin = await SignedInClientAsync(VersoApiFactory.AdminEmail, AdminNewPassword); // the admin's own session has expired too
+
+        var response = await admin.PostAsync($"/api/admin/invitations/{id}/reinvite", null);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await ReadJsonAsync(response);
+        Assert.Equal("friend@verso.test", created.GetProperty("invitation").GetProperty("email").GetString());
+        Assert.Equal("Viewer", created.GetProperty("invitation").GetProperty("role").GetString());
+        Assert.Equal("Pending", created.GetProperty("invitation").GetProperty("status").GetString());
+        var anonymous = await AnonymousClientAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/api/auth/invitations/{expired}")).StatusCode);
+        var viewer = await AcceptInviteAsync(TokenOf(created));
+        Assert.Equal("Viewer", (await ReadJsonAsync(await viewer.GetAsync("/api/auth/me"))).GetProperty("roles")[0].GetString());
+    }
+
+    [Fact]
+    public async Task A_revoked_or_lost_invitation_can_be_sent_again_and_the_old_link_stops_working()
+    {
+        var admin = await AdminClientAsync();
+        var lost = await InviteAsync(admin, "lost@verso.test");
+        var revoked = await InviteAsync(admin, "revoked@verso.test");
+        await admin.DeleteAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "revoked@verso.test")}");
+
+        var again = await ReadJsonAsync(await admin.PostAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "lost@verso.test")}/reinvite", null));
+        var againRevoked = await ReadJsonAsync(await admin.PostAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "revoked@verso.test")}/reinvite", null));
+
+        var anonymous = await AnonymousClientAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/api/auth/invitations/{lost}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/api/auth/invitations/{revoked}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/api/auth/invitations/{TokenOf(again)}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/api/auth/invitations/{TokenOf(againRevoked)}")).StatusCode);
+        // Only a hash is stored, and each address has exactly one open invitation.
+        Assert.Equal([2L], await QueryAsync<long>("SELECT count(*) FROM invitations WHERE revoked_at IS NULL AND accepted_at IS NULL"));
+    }
+
+    [Fact]
+    public async Task Sending_again_keeps_the_library_of_the_first_invitation()
+    {
+        var admin = await AdminClientAsync();
+        var other = await ReadJsonAsync(await admin.PostAsJsonAsync("/api/admin/libraries", new { name = "Office" }));
+        await InviteAsync(admin, "friend@verso.test");
+        // The invitation was made while the admin worked in another library.
+        await ExecuteAsync("UPDATE invitations SET library_id = $1", Guid.Parse(other.GetProperty("id").GetString()!));
+
+        var created = await ReadJsonAsync(await admin.PostAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "friend@verso.test")}/reinvite", null));
+        await AcceptInviteAsync(TokenOf(created));
+
+        Assert.Equal(["Office"], await QueryAsync<string>(
+            "SELECT l.name FROM library_memberships m JOIN users u ON u.id = m.user_id JOIN libraries l ON l.id = m.library_id WHERE u.email = 'friend@verso.test'"));
+    }
+
+    [Fact]
+    public async Task An_accepted_invitation_cannot_be_sent_again_and_an_unknown_one_is_a_404()
+    {
+        var admin = await AdminClientAsync();
+        await AcceptInviteAsync(await InviteAsync(admin, "friend@verso.test"));
+
+        var accepted = await admin.PostAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "friend@verso.test")}/reinvite", null);
+        var unknown = await admin.PostAsync($"/api/admin/invitations/{Guid.NewGuid()}/reinvite", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, accepted.StatusCode);
+        Assert.True((await ReadJsonAsync(accepted)).GetProperty("errors").TryGetProperty("email", out _));
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sending_again_is_recorded_without_the_link()
+    {
+        var admin = await AdminClientAsync();
+        await InviteAsync(admin, "friend@verso.test");
+        var created = await ReadJsonAsync(await admin.PostAsync($"/api/admin/invitations/{await InvitationIdAsync(admin, "friend@verso.test")}/reinvite", null));
+
+        var log = await (await admin.GetAsync("/api/admin/activity?pageSize=100&entityType=Invitation")).Content.ReadAsStringAsync();
+
+        Assert.Contains("Re-invited friend@verso.test as Member", log);
+        Assert.DoesNotContain(TokenOf(created), log);
+        Assert.DoesNotContain("accept-invite", log);
+    }
+
     [Fact]
     public async Task Admins_can_list_invitations_with_their_status()
     {
@@ -176,6 +269,8 @@ public class InvitationApiTests(PostgresDatabase database) : ApiTestBase(databas
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/admin/invitations")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await member.PostAsJsonAsync("/api/admin/invitations", new { email = "other@verso.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await member.PostAsync($"/api/admin/invitations/{Guid.NewGuid()}/reinvite", null)).StatusCode);
     }
 
     [Fact]

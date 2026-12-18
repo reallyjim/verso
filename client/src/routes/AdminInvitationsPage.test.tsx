@@ -130,6 +130,92 @@ describe('AdminInvitationsPage', () => {
     expect(revoked).toBe(true)
   })
 
+  it('sends an expired invitation again and shows the new link, with no confirmation', async () => {
+    const expired: InvitationSummary = { ...pending, status: 'Expired' }
+    let sent = 0
+    server.use(
+      signedInAs(admin),
+      list([expired, accepted]),
+      http.post(`*/api/admin/invitations/${expired.id}/reinvite`, () => {
+        sent += 1
+        const response: CreatedInvitation = {
+          invitation: { ...pending, id: '0193a4d2-0000-7000-8000-00000000b004' },
+          link: 'http://localhost:8080/accept-invite?token=fresh456',
+        }
+        return HttpResponse.json(response, { status: 201 })
+      }),
+    )
+    renderRoute('/admin/invitations')
+    const user = userEvent.setup()
+
+    const table = await screen.findByRole('table', { name: 'Invitations' })
+    expect(
+      within(within(table).getByRole('row', { name: /joined@verso\.test/ })).queryByRole('button', {
+        name: /Re-invite/,
+      }),
+    ).not.toBeInTheDocument() // they already have an account
+    await user.click(within(table).getByRole('button', { name: 'Re-invite friend@verso.test' }))
+
+    expect(await screen.findByLabelText('Invitation link')).toHaveValue(
+      'http://localhost:8080/accept-invite?token=fresh456',
+    )
+    expect(sent).toBe(1)
+  })
+
+  it('asks before sending a pending invitation again, because its current link stops working', async () => {
+    let sent = 0
+    server.use(
+      signedInAs(admin),
+      list([pending]),
+      http.post(`*/api/admin/invitations/${pending.id}/reinvite`, () => {
+        sent += 1
+        const response: CreatedInvitation = {
+          invitation: pending,
+          link: 'http://localhost:8080/accept-invite?token=again789',
+        }
+        return HttpResponse.json(response, { status: 201 })
+      }),
+    )
+    renderRoute('/admin/invitations')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Re-invite friend@verso.test' }))
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Send friend@verso.test a new invitation?',
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(sent).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: 'Re-invite friend@verso.test' }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Send new invitation' }),
+    )
+
+    expect(await screen.findByLabelText('Invitation link')).toHaveValue(
+      'http://localhost:8080/accept-invite?token=again789',
+    )
+    expect(sent).toBe(1)
+  })
+
+  it('shows why a re-invitation was refused', async () => {
+    server.use(
+      signedInAs(admin),
+      list([{ ...pending, status: 'Revoked' }]),
+      http.post(`*/api/admin/invitations/${pending.id}/reinvite`, () =>
+        problem(400, {
+          title: 'Validation failed',
+          errors: { email: ['Someone with this email address already has an account.'] },
+        }),
+      ),
+    )
+    renderRoute('/admin/invitations')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Re-invite friend@verso.test' }))
+
+    expect(await screen.findByText('Could not send the invitation again')).toBeInTheDocument()
+  })
+
   it('shows the admin links in the sidebar', async () => {
     server.use(signedInAs(admin), list([]))
     renderRoute('/admin/invitations')

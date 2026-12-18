@@ -22,6 +22,7 @@ public static class ApplicationRegistration
         services.AddScoped<CreateInvitation>();
         services.AddScoped<ListInvitations>();
         services.AddScoped<RevokeInvitation>();
+        services.AddScoped<ReinviteUser>();
         services.AddScoped<CheckInvitation>();
         services.AddScoped<AcceptInvitation>();
         services.AddScoped<ListUsers>();

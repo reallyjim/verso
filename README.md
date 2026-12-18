@@ -156,7 +156,9 @@ images are not included (they are referenced by ID); back them up with the `cove
   role (Viewer, Member or Admin) and gets a one-time link, valid for 7 days, to send to the person themselves
   (there is no email delivery). The link is shown only once; **Copy link** needs HTTPS or localhost, and
   on plain http the button selects the link for Ctrl+C. Inviting the same email again revokes the earlier
-  link, and an unused link can be revoked from the list.
+  link, and an unused link can be revoked from the list. If a link was lost, has expired or was revoked,
+  **Re-invite** on that row creates a fresh one for the same address, role and library (the old link stops
+  working), and shows the new link once.
 - **Users:** **Admin → Users** lists every account. **Disable** stops a user from signing in and ends their
   sessions on their next request; their books are kept. **Enable** undoes it. The **Role** drop-down on each
   row changes someone's role, and that also applies on their next request, without signing in again. An

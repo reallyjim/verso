@@ -28,6 +28,19 @@ export function useCreateInvitation() {
   })
 }
 
+/**
+ * Sends someone a fresh invitation (POST /api/admin/invitations/{id}/reinvite): same address, role and
+ * library; the old link stops working. Like a new invitation, the answer carries the one-time link.
+ */
+export function useReinviteUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.POST('/api/admin/invitations/{id}/reinvite', { params: { path: { id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitationKeys.all }),
+  })
+}
+
 export function useRevokeInvitation() {
   const queryClient = useQueryClient()
   return useMutation({

@@ -14,7 +14,7 @@ type CreatedInvitation = components['schemas']['CreatedInvitation']
 
 /**
  * Invitations (route "/admin/invitations", docs/SPEC.md 7): create one and copy its link, see who has
- * been invited, and revoke a link that has not been used.
+ * been invited, revoke a link that has not been used, and send an invitation again.
  */
 export function AdminInvitationsPage() {
   const [searchParams] = useSearchParams()
@@ -51,7 +51,7 @@ export function AdminInvitationsPage() {
         </p>
       ) : (
         <>
-          <InvitationTable invitations={invitations.data.items} />
+          <InvitationTable invitations={invitations.data.items} onReinvited={setCreated} />
           <Pager page={page} totalPages={Math.ceil(invitations.data.total / ADMIN_PAGE_SIZE)} />
         </>
       )}

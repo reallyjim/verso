@@ -33,12 +33,21 @@ public sealed class CreateInvitation(
     IInvitationRepository invitations, IUserAccounts accounts, ICurrentUser currentUser, ICurrentLibrary currentLibrary,
     IActivityLog activity, IUnitOfWork unitOfWork, AppUrls urls, TimeProvider time)
 {
-    public async Task<CreatedInvitation> HandleAsync(string email, UserRole role, CancellationToken cancellationToken)
+    public Task<CreatedInvitation> HandleAsync(string email, UserRole role, CancellationToken cancellationToken) =>
+        IssueAsync(
+            email, role,
+            currentLibrary.LibraryId ?? throw new InvalidOperationException("The inviting admin has no library."),
+            "Invited", cancellationToken);
+
+    /// <summary>
+    /// Creates an invitation into <paramref name="libraryId"/> and revokes every earlier open one for the address.
+    /// <paramref name="verb"/> starts the activity summary ("Invited", "Re-invited").
+    /// </summary>
+    internal async Task<CreatedInvitation> IssueAsync(
+        string email, UserRole role, Guid libraryId, string verb, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var (invitation, token) = Invitation.Create(
-            email, role, currentUser.UserId,
-            currentLibrary.LibraryId ?? throw new InvalidOperationException("The inviting admin has no library."), now);
+        var (invitation, token) = Invitation.Create(email, role, currentUser.UserId, libraryId, now);
 
         if (await accounts.EmailInUseAsync(invitation.Email, cancellationToken))
         {
@@ -54,9 +63,25 @@ public sealed class CreateInvitation(
         // The summary names the address and role, never the token or the link.
         await activity.RecordAsync(
             new ActivityRecord(ActivityAction.InvitationCreated, ActivityEntityType.Invitation, invitation.Id,
-                $"Invited {invitation.Email} as {role}"), cancellationToken);
+                $"{verb} {invitation.Email} as {role}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new CreatedInvitation(invitation.ToSummary(now), urls.AcceptInviteLink(token));
+    }
+}
+
+/// <summary>
+/// Sends someone a fresh invitation: the same address, role and library as an earlier one that was never used
+/// (still pending because the link got lost, expired, or revoked). The earlier link stops working, and the
+/// answer carries the new link, shown once like any other. An accepted invitation cannot be repeated: the
+/// person already has an account.
+/// </summary>
+public sealed class ReinviteUser(IInvitationRepository invitations, CreateInvitation createInvitation)
+{
+    public async Task<CreatedInvitation> HandleAsync(Guid invitationId, CancellationToken cancellationToken)
+    {
+        var earlier = await invitations.FindByIdAsync(invitationId, cancellationToken)
+            ?? throw new NotFoundException("Invitation not found.");
+        return await createInvitation.IssueAsync(earlier.Email, earlier.Role, earlier.LibraryId, "Re-invited", cancellationToken);
     }
 }
 
