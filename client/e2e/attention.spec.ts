@@ -66,6 +66,6 @@ test('resolve a possible-duplicate group: both are real, then delete one', async
     .first()
     .click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByText('Book deleted')).toBeVisible()
+  await expect(page.getByText('Book deleted', { exact: true })).toBeVisible()
   await expect(card).toContainText('No matches')
 })

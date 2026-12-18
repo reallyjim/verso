@@ -55,7 +55,10 @@ test('re-invite someone whose invitation was revoked', async ({ page, browser })
   await expect(row).toContainText('Revoked')
 
   await row.getByRole('button', { name: `Re-invite ${email}` }).click()
-  await expect(page.getByText(`Invitation for ${email} created`)).toBeVisible()
+  // The first invitation's banner is still on the page and says the same words: wait for the link to change.
+  await expect(page.getByLabel('Invitation link')).not.toHaveValue(
+    new RegExp(oldPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  )
   const newPath = new URL(await page.getByLabel('Invitation link').inputValue())
   const invitee = await (await browser.newContext()).newPage()
   await invitee.goto(oldPath)

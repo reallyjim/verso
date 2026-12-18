@@ -64,6 +64,10 @@ function RefreshCoverButton({ editionId, title }: { editionId: string; title: st
   )
 }
 
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : undefined
+}
+
 /** How long the "marked" and "deleted" toasts offer Undo (docs/SPEC.md 12.7 and 12.8). */
 const UNDO_MS = 10_000
 
@@ -77,11 +81,12 @@ export function DuplicateGroupRow({ group }: { group: DuplicateGroup }) {
   const undo = useUndoDuplicateDismissal()
   const copyIds = group.copies.map((copy) => copy.copyId)
 
+  // mutateAsync, not mutate(..., { onSuccess }): once the decision is saved the list refreshes and this group
+  // unmounts, and callbacks passed to mutate() are dropped for an unmounted component, so the toast would
+  // never appear. The promise settles either way (the same reason as the delete toast on the book page).
   const onDismiss = () => {
-    dismiss.mutate(copyIds, {
-      onSuccess: () => {
-        // Undo is a second request that removes the decision again; both invalidate ['attention'], so the
-        // group comes back on its own.
+    dismiss.mutateAsync(copyIds).then(
+      () => {
         toast({
           title: 'Marked as not duplicates',
           description: group.title,
@@ -89,19 +94,17 @@ export function DuplicateGroupRow({ group }: { group: DuplicateGroup }) {
           action: {
             label: 'Undo',
             onClick: () => {
-              undo.mutate(copyIds, {
-                onError: (error) => {
-                  toast({ variant: 'destructive', title: 'Could not undo', description: error.message })
-                },
+              undo.mutateAsync(copyIds).catch((error: unknown) => {
+                toast({ variant: 'destructive', title: 'Could not undo', description: messageOf(error) })
               })
             },
           },
         })
       },
-      onError: (error) => {
-        toast({ variant: 'destructive', title: 'Could not save the decision', description: error.message })
+      (error: unknown) => {
+        toast({ variant: 'destructive', title: 'Could not save the decision', description: messageOf(error) })
       },
-    })
+    )
   }
 
   return (
@@ -137,9 +140,10 @@ function DuplicateCopyCard({ copy }: { copy: DuplicateCopy }) {
   const restore = useRestoreCopy()
   const deleteCopy = useDeleteCopy(copy.copyId)
 
+  // mutateAsync for the same reason as in DuplicateGroupRow: this card unmounts when the list refreshes.
   const onDelete = () => {
-    deleteCopy.mutate(undefined, {
-      onSuccess: () => {
+    deleteCopy.mutateAsync().then(
+      () => {
         toast({
           title: 'Book deleted',
           description: copy.title,
@@ -147,23 +151,21 @@ function DuplicateCopyCard({ copy }: { copy: DuplicateCopy }) {
           action: {
             label: 'Undo',
             onClick: () => {
-              restore.mutate(copy.copyId, {
-                onError: (error) => {
-                  toast({
-                    variant: 'destructive',
-                    title: 'Could not restore the book',
-                    description: error.message,
-                  })
-                },
+              restore.mutateAsync(copy.copyId).catch((error: unknown) => {
+                toast({
+                  variant: 'destructive',
+                  title: 'Could not restore the book',
+                  description: messageOf(error),
+                })
               })
             },
           },
         })
       },
-      onError: (error) => {
-        toast({ variant: 'destructive', title: 'Could not delete the book', description: error.message })
+      (error: unknown) => {
+        toast({ variant: 'destructive', title: 'Could not delete the book', description: messageOf(error) })
       },
-    })
+    )
   }
 
   const details: [string, string][] = [
