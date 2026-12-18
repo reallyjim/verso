@@ -70,6 +70,8 @@ public interface ITagRepository
 
     Task<IReadOnlyList<Tag>> FindByNormalizedNamesAsync(IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken);
 
+    void Remove(Tag tag);
+
     Task<IReadOnlyList<Tag>> FindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>All tag names, alphabetically.</summary>

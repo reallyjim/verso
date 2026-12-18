@@ -40,5 +40,24 @@ public sealed class Tag
         };
     }
 
+    /// <summary>
+    /// Gives the tag a new name (same rules as when it was created). Returns false, changing nothing, when the
+    /// name is already exactly this one. A change of case or spacing alone is a change: the normalized name
+    /// stays the same, so it can never collide with another tag.
+    /// </summary>
+    public bool Rename(string name)
+    {
+        var trimmed = Guard.Required(name, "name", NameMaxLength);
+        var collapsed = string.Join(' ', trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (collapsed == Name)
+        {
+            return false;
+        }
+
+        Name = collapsed;
+        NormalizedName = NormalizeName(collapsed);
+        return true;
+    }
+
     public static string NormalizeName(string name) => Text.Normalize(name);
 }

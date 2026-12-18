@@ -9,6 +9,11 @@ export const invitationKeys = {
   list: (page: number) => ['invitations', 'list', { page }] as const,
 }
 
+/** The admin Tags page's list (GET /api/admin/tags); the filter and sort are applied in the browser. */
+export const adminTagKeys = {
+  all: ['admin', 'tags'] as const,
+}
+
 export const libraryKeys = {
   all: ['libraries'] as const,
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Verso.Application.Books;
 using Verso.Application.Common;
+using Verso.Application.Tags;
 using Verso.Domain.Catalog;
 using Verso.Domain.Libraries;
 
@@ -153,6 +154,8 @@ internal sealed class TagRepository(VersoDbContext db) : ITagRepository
 {
     public void Add(Tag tag) => db.Tags.Add(tag);
 
+    public void Remove(Tag tag) => db.Tags.Remove(tag);
+
     public async Task<IReadOnlyList<Tag>> FindByNormalizedNamesAsync(
         IReadOnlyCollection<string> normalizedNames, CancellationToken cancellationToken) =>
         normalizedNames.Count == 0
@@ -164,4 +167,44 @@ internal sealed class TagRepository(VersoDbContext db) : ITagRepository
 
     public async Task<IReadOnlyList<string>> ListNamesAsync(CancellationToken cancellationToken) =>
         await db.Tags.OrderBy(t => t.NormalizedName).Select(t => t.Name).ToListAsync(cancellationToken);
+}
+
+internal sealed class TagAdminRepository(VersoDbContext db) : ITagAdminRepository
+{
+    // The books of a tag are counted through db.Copies, whose query filters leave out the Trash and other
+    // libraries; db.CopyTags and db.Tags are filtered to the current library as well.
+    private IQueryable<TagSummary> Summaries(IQueryable<Tag> tags) =>
+        tags.Select(t => new TagSummary(
+            t.Id, t.Name, db.CopyTags.Count(ct => ct.TagId == t.Id && db.Copies.Any(c => c.Id == ct.CopyId))));
+
+    public async Task<IReadOnlyList<TagSummary>> ListAsync(CancellationToken cancellationToken) =>
+        await Summaries(db.Tags.OrderBy(t => t.NormalizedName)).ToListAsync(cancellationToken);
+
+    public Task<TagSummary?> FindSummaryAsync(Guid id, CancellationToken cancellationToken) =>
+        Summaries(db.Tags.Where(t => t.Id == id)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> NameInUseAsync(string normalizedName, Guid exceptId, CancellationToken cancellationToken) =>
+        db.Tags.AnyAsync(t => t.NormalizedName == normalizedName && t.Id != exceptId, cancellationToken);
+
+    public async Task MoveBooksAsync(Guid fromId, Guid toId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var copyIds = await db.CopyTags.Where(ct => ct.TagId == fromId).Select(ct => ct.CopyId).ToListAsync(cancellationToken);
+        var alreadyHaveTarget = db.CopyTags.Where(ct => ct.TagId == toId).Select(ct => ct.CopyId);
+        await db.CopyTags.Where(ct => ct.TagId == fromId && !alreadyHaveTarget.Contains(ct.CopyId))
+            .ExecuteUpdateAsync(s => s.SetProperty(ct => ct.TagId, toId), cancellationToken);
+        await TouchAsync(copyIds, now, cancellationToken);
+    }
+
+    public async Task TouchBooksAsync(Guid tagId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await TouchAsync(await db.CopyTags.Where(ct => ct.TagId == tagId).Select(ct => ct.CopyId).ToListAsync(cancellationToken), now, cancellationToken);
+
+    // Trashed copies change too; IgnoreQueryFilters with the name keeps the library filter on.
+    private async Task TouchAsync(List<Guid> copyIds, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (copyIds.Count > 0)
+        {
+            await db.Copies.IgnoreQueryFilters([VersoDbContext.NotTrashedFilter]).Where(c => copyIds.Contains(c.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.UpdatedAt, now), cancellationToken);
+        }
+    }
 }

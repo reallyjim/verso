@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Verso.Application.Accounts;
 using Verso.Application.Activity;
 using Verso.Application.Libraries;
+using Verso.Application.Tags;
 using Verso.Application.Attention;
 using Verso.Application.Books;
 using Verso.Application.Covers;
@@ -27,6 +28,10 @@ public static class ApplicationRegistration
         services.AddScoped<DisableUser>();
         services.AddScoped<ChangeUserRole>();
         services.AddScoped<ListLibraries>();
+        services.AddScoped<ListAdminTags>();
+        services.AddScoped<RenameTag>();
+        services.AddScoped<MergeTags>();
+        services.AddScoped<DeleteTag>();
         services.AddScoped<CreateLibrary>();
         services.AddScoped<RenameLibrary>();
         services.AddScoped<DeleteLibrary>();

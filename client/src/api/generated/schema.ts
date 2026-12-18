@@ -548,6 +548,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListAdminTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameTag"];
+        post?: never;
+        delete: operations["DeleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tags/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MergeTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -640,7 +688,7 @@ export interface components {
             password: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopySignatureImageSet" | "CopySignatureImageRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "UserMovedToLibrary" | "ActivityPurged";
+        ActivityAction: "CopyAdded" | "CopyEdited" | "CopyTrashed" | "CopyRestored" | "CopyDeletedForever" | "CopyPhotoSet" | "CopyPhotoRemoved" | "CopySignatureImageSet" | "CopySignatureImageRemoved" | "CopiesAddedInBulk" | "TrashEmptied" | "TrashPurged" | "EditionCreated" | "EditionEdited" | "EditionCoverRefreshed" | "Exported" | "InvitationCreated" | "InvitationRevoked" | "InvitationAccepted" | "UserRoleChanged" | "UserDisabled" | "UserEnabled" | "AdminBootstrapped" | "LibraryCreated" | "LibraryRenamed" | "LibraryDeleted" | "TagRenamed" | "TagsMerged" | "TagDeleted" | "UserMovedToLibrary" | "ActivityPurged";
         ActivityDetails: {
             changes?: components["schemas"]["FieldChange"][];
             /** Format: int32 */
@@ -648,7 +696,7 @@ export interface components {
             format?: null | string;
         };
         /** @enum {unknown} */
-        ActivityEntityType: "Copy" | "Edition" | "Invitation" | "User" | "Library";
+        ActivityEntityType: "Copy" | "Edition" | "Invitation" | "User" | "Library" | "Tag";
         ActivityEntryDto: {
             /** Format: uuid */
             id: string;
@@ -1057,6 +1105,10 @@ export interface components {
             roles: components["schemas"]["UserRole"][];
             mustChangePassword: boolean;
         };
+        MergeTagRequest: {
+            /** Format: uuid */
+            targetId: string;
+        };
         MoneyDto: {
             /** Format: double */
             amount: number;
@@ -1124,6 +1176,9 @@ export interface components {
         RenameLibraryRequest: {
             name: string;
         };
+        RenameTagRequest: {
+            name: string;
+        };
         /** @enum {unknown} */
         SortDirection: "Asc" | "Desc" | null;
         /** Format: binary */
@@ -1188,6 +1243,13 @@ export interface components {
             /** Format: uuid */
             coverImageId: null | string;
             signedNotesFirstLine: null | string;
+        };
+        TagSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            books: number;
         };
         TrashItem: {
             /** Format: uuid */
@@ -3226,6 +3288,215 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAdminTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameTagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MergeTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeTagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

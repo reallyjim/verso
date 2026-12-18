@@ -7,6 +7,7 @@ using Verso.Application.Books;
 using Verso.Application.Common;
 using Verso.Application.Libraries;
 using Verso.Application.Summary;
+using Verso.Application.Tags;
 using Verso.Application.Trash;
 using Verso.Infrastructure.Identity;
 using Verso.Infrastructure.Persistence.Repositories;
@@ -30,6 +31,7 @@ public static class PersistenceRegistration
             .AddScoped<IPersonRepository, PersonRepository>()
             .AddScoped<ICopyRepository, CopyRepository>()
             .AddScoped<ITagRepository, TagRepository>()
+            .AddScoped<ITagAdminRepository, TagAdminRepository>()
             .AddScoped<ISummaryRepository, SummaryRepository>()
             .AddScoped<ITrashRepository, TrashRepository>()
             .AddScoped<IAttentionRepository, AttentionRepository>()

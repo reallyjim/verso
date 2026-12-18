@@ -86,6 +86,10 @@ export const createRoutes = (): RouteObject[] => [
                     lazy: { Component: async () => (await import('@/routes/AdminUsersPage')).AdminUsersPage },
                   },
                   {
+                    path: 'tags',
+                    lazy: { Component: async () => (await import('@/routes/AdminTagsPage')).AdminTagsPage },
+                  },
+                  {
                     path: 'activity',
                     lazy: { Component: async () => (await import('@/routes/ActivityPage')).ActivityPage },
                   },

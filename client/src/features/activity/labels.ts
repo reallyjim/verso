@@ -31,6 +31,9 @@ export const actionLabels: Record<ActivityAction, string> = {
   LibraryCreated: 'Library created',
   LibraryRenamed: 'Library renamed',
   LibraryDeleted: 'Library deleted',
+  TagRenamed: 'Tag renamed',
+  TagsMerged: 'Tags merged',
+  TagDeleted: 'Tag deleted',
   UserMovedToLibrary: 'User moved',
   ActivityPurged: 'Old entries removed',
 }
@@ -43,6 +46,7 @@ export const entityTypeLabels: Record<ActivityEntityType, string> = {
   Invitation: 'Invitations',
   User: 'Users',
   Library: 'Libraries',
+  Tag: 'Tags',
 }
 
 export const entityTypeKeys = Object.keys(entityTypeLabels) as ActivityEntityType[]

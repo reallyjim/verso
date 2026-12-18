@@ -189,7 +189,7 @@ The SPA and API share one origin in production, and the Vite dev server proxies 
   |---|---|
   | `Viewer` | Read only: browse, search, filter and sort, open copy and edition details, and see the Summary page. Cannot change anything (no adding, editing or deleting of copies, editions or tags, no ISBN lookup, no bulk add, no cover upload or refresh) and **cannot export**. No admin pages. |
   | `Member` | Everything a Viewer can do, plus add, edit and delete copies, editions and tags, look up ISBNs, bulk add, upload or refresh covers, export, see the Needs attention page, and view and restore deleted copies in the Trash. No admin pages. |
-  | `Admin` | Everything a Member can do, plus the admin pages (users, invitations and the activity log). |
+  | `Admin` | Everything a Member can do, plus the admin pages (users, invitations, tags and the activity log). |
 
   ISBN lookup counts as a change: it saves the edition to the shared catalog and calls outside services, so Viewers cannot use it.
 - **Enforcement is in the API.** Two authorization policies: `CanEdit` (Member or Admin) and `CanAdmin` (Admin). Every endpoint that changes data, `POST /api/lookup/isbn` and `GET /api/export` require `CanEdit`; every `/api/admin` endpoint requires `CanAdmin`; other read endpoints (including the Summary) need only a signed-in user, except `GET /api/attention` and the Trash endpoints, which also require `CanEdit`. A Viewer's attempt to change anything, or to export, returns **403**. The SPA hides or disables edit controls for Viewers (section 12.4) as a courtesy, never as the protection.
@@ -378,7 +378,7 @@ If every step misses, the edition has no stored cover and the SPA shows a **gene
 | Tags | `GET /api/tags` |
 | Covers | `GET /api/covers/{id}`, `POST /api/copies/{id}/cover`, `DELETE /api/copies/{id}/cover`, `POST /api/copies/{id}/signature-image` (multipart `file`; 400 for a book that is not signed or a file that is not a picture), `DELETE /api/copies/{id}/signature-image`, `POST /api/editions/{id}/cover/refresh`, `POST /api/covers/find-missing` |
 | Export | `GET /api/export?fileFormat=Json|Csv` (default `Json`) plus the same filter and sort parameters as the list |
-| Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name, member count and book count, the Trash included), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/libraries/{id}` (body: `{ name }`; renames; 400 for a blank, over-long or taken name, 404 for an unknown library; returns the library with its counts), `DELETE /api/admin/libraries/{id}` (204; 409 if the library still has users or books; 404 for an unknown library), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
+| Admin | `GET /api/admin/users` (each user has `libraryId` and `libraryName`), `GET /api/admin/libraries` (name, member count and book count, the Trash included), `POST /api/admin/libraries` (body: `{ name }`; 400 for a blank or taken name), `PUT /api/admin/libraries/{id}` (body: `{ name }`; renames; 400 for a blank, over-long or taken name, 404 for an unknown library; returns the library with its counts), `DELETE /api/admin/libraries/{id}` (204; 409 if the library still has users or books; 404 for an unknown library), `PUT /api/admin/users/{id}/library` (body: `{ libraryId }`; 404 for an unknown user or library), `POST /api/admin/users/{id}/disable`, `POST /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/role` (body: `{ role }`), `GET /api/admin/tags` (every tag of the current library with its book count), `PUT /api/admin/tags/{id}` (body: `{ name }`; 400 for a blank, over-long or taken name, 404 for an unknown tag), `POST /api/admin/tags/{id}/merge` (body: `{ targetId }`; 400 for the same tag or an unknown target, 404 for an unknown tag), `DELETE /api/admin/tags/{id}` (204; 404 for an unknown tag), `GET /api/admin/activity` (paged; filters in section 12.9), `GET /api/admin/invitations`, `POST /api/admin/invitations`, `DELETE /api/admin/invitations/{id}` |
 | Ops | `GET /healthz` |
 
 **Permissions.**
@@ -454,6 +454,7 @@ client/
 | `/export` | Choose JSON or CSV; optionally export the current filter results |
 | `/admin/users` | List users, change a user's role, disable and enable users |
 | `/admin/invitations` | Create (choosing Admin, Member or Viewer), copy and revoke invitations |
+| `/admin/tags` | Tags: rename, merge and delete the library's tags; Admins only (section 12.10) |
 | `/admin/activity` | Activity log: who changed what and when; Admins only (section 12.9) |
 | `*` | Not found |
 
@@ -554,6 +555,7 @@ A record of changes so an Admin can see who did what and when. Visible to **Admi
 | Copies | added, edited (the changed field names, with old and new values for short fields), moved to Trash, restored, deleted forever (by hand; emptying the Trash is one entry with the count) |
 | Bulk add | one entry per saved batch with the number of copies created, not one entry per copy |
 | Editions | created manually, edited, cover refreshed |
+| Tags | a tag renamed (old and new name in the details; saving the same name writes nothing), two tags merged (the number of books), a tag deleted (the number of books); recorded in the admin's library with entity type Tag |
 | Photos | a copy's own photo uploaded or removed; a copy's signature image added, replaced or removed |
 | Automatic purge | one summary entry per run ("Purged 3 copies from the Trash") |
 | Export | who exported, the format and the number of rows |
@@ -573,6 +575,18 @@ Not recorded: sign-ins, page views and other reads.
 - The log is append-only: no endpoint edits or deletes entries. Only a daily background job removes entries older than `ACTIVITY_RETENTION_DAYS` (default 365; section 14).
 
 **Page.** Newest first, paged (50 per page). The API takes `user` (a user's ID or `system`), `action`, `entityType`, `entityId`, `from` and `to` (UTC days, both included). Filters: user (including System), action type, entity type and date range (kept in the URL). Each row shows the time, the user and the summary (with the old and new value of each short field that changed), and links to the book if it still exists (or to the Trash if it is trashed). The copy detail page shows a "History" link to Admins that opens the log filtered to that copy (`/admin/activity?entityId={copyId}`). The log is not shown on the Summary page.
+
+### 12.10 Tags page
+
+Tags are created implicitly when a book uses them (section 5.2), and nothing removed them again, so spelling variants ("scifi", "Sci-Fi") and tags no book has any more pile up in the tag editor's suggestions and the library filter. The **Tags** page (`/admin/tags`, Admins only, in the Admin menu) lets an admin tidy them.
+
+- **List.** Every tag of the admin's current library with the number of books that have it (books in the Trash are not counted). A search box (matches the name, ignoring case) and a sort (name, most books, fewest books) narrow and order it; both are in the URL (`?q=` and `?sort=`). The list comes from one request and is searched and sorted in the browser. A tag's name links to the library filtered by that tag. Loading, empty ("no tags yet"), no-match and error states are shown.
+- **Rename.** Inline: the name turns into a form with Save and Cancel. The rules are the tag's own (required, at most 50 characters, spaces collapsed). A name another tag already has, ignoring case and spacing, is refused (400 on `name`) with a message that points to Merge; a change of case or spacing alone is allowed. Saving the same name changes nothing and writes no activity entry. Every book shows the new name straight away, because books store the tag, not its name.
+- **Merge.** A dialog asks which other tag to merge into and explains the effect. Every book that had the first tag gets the second (a book that had both keeps one), then the first tag is deleted. Books in the Trash are moved too. It cannot be undone.
+- **Delete.** After a confirmation that says how many books lose the tag. The tag is taken off every book, Trash included; the books stay.
+- **Books are touched.** Merging and deleting update the `UpdatedAt` (and so the version) of every book they change, so an edit form opened before the change is refused as stale (409) instead of bringing the old tag back.
+- **Scope.** Tags belong to a library, so the page and the API see only the admin's own library; a tag id from another library is a 404. Members cannot rename, merge or delete tags (they still add tags to a book freely, section 5.2).
+- Each change is recorded in the activity log (section 12.9) in the same transaction as the change. Merge and delete move many rows with set-based statements, so they run in one database transaction together with their entry.
 
 ## 13. Export
 
@@ -637,6 +651,7 @@ Secrets are never logged and never committed. The app fails fast at startup with
 - *Trash tests:* deleting sets `DeletedAt` and removes nothing; a trashed copy is absent from the list, search, facets, Summary, export, Needs attention, the "already owned" check and the cover worker; restore returns it intact (tags, notes, flags, user photo); restoring a purged copy returns 404; the purge job removes only copies older than the retention period, and also removes their user photo files.
 - *Needs attention tests:* with seeded data, each check returns exactly the expected copies, ignores trashed copies and other libraries, `possible-duplicates` groups by normalized title and first author, counts match the rows, and the filters narrow both the counts and the rows and the sort orders the rows as requested (duplicate groups by their first member).
 - *Activity log tests:* each recorded event writes one entry in the same transaction (a failed change leaves no entry); a bulk add writes one entry; automatic actions (the purge, the retention job, the bootstrap) are recorded as System with no user; entries never contain passwords, tokens or long text; the retention job removes only old entries; there is no way to edit or delete an entry through the API.
+- *Tag management tests:* the list counts books without the Trash; rename changes the tag on every book and allows a case-only change but refuses a taken name; merge moves the books (including trashed ones), keeps one tag on a book that had both and removes the source; delete takes the tag off every book; changed books get a new version; another library's tags are 404; each change writes one entry.
 
 
 **Frontend**
@@ -690,6 +705,7 @@ Secrets are never logged and never committed. The app fails fast at startup with
 43. Activity entries never contain passwords, invitation tokens or the text of long fields, no endpoint can edit or delete an entry, and entries older than `ACTIVITY_RETENTION_DAYS` are removed automatically.
 44. On the Needs attention page, the check toggles and the search, author, tag, location and signed filters narrow every card and its count together, and sorting by title, author, publication year or date added reorders the rows. The filters and sort are kept in the URL, so a reload shows the same view. A card with no matches reads "No matches", not "Nothing to fix".
 45. A signed book can have an optional picture of its signature page. Members and Admins add, replace and remove it on the book's page, and everyone in the library, Viewers included, can see it and open it full size. A book that is not signed cannot have one, and cannot be marked not signed until the picture is removed. The picture is separate from the cover, stays with the book in the Trash, is deleted when the book is deleted forever, and is part of the export.
+46. An admin can rename, merge and delete the library's tags on the Tags page. A rename or merge shows on every affected book at once, a name another tag has is refused, a merge leaves a book that had both tags with one, a delete takes the tag off every book and leaves the books, and each change is in the activity log. Members and Viewers get 403 from the endpoints.
 
 ## 19. Learning Notes for the Developer (new to React)
 

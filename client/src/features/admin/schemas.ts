@@ -32,6 +32,13 @@ export const libraryNameSchema = z.object({
 
 export type LibraryNameValues = z.infer<typeof libraryNameSchema>
 
+/** The rename-tag form (docs/SPEC.md 12.10): a name, at most as long as the API allows. */
+export const tagNameSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(50, 'Use at most 50 characters.'),
+})
+
+export type TagNameValues = z.infer<typeof tagNameSchema>
+
 /**
  * The admin lists' page number from the URL (`?page=2`). Like the library's view state, it is parsed, and
  * anything that is not a whole number from 1 up means page 1.

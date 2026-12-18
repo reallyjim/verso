@@ -6,6 +6,7 @@ import {
   LibraryIcon,
   MailPlusIcon,
   ScanBarcodeIcon,
+  TagsIcon,
   Trash2Icon,
   TriangleAlertIcon,
   UsersIcon,
@@ -53,6 +54,7 @@ const editorItems: NavItem[] = [
 const adminItems: NavItem[] = [
   { title: 'Users', to: '/admin/users', icon: UsersIcon },
   { title: 'Invitations', to: '/admin/invitations', icon: MailPlusIcon },
+  { title: 'Tags', to: '/admin/tags', icon: TagsIcon },
   { title: 'Activity', to: '/admin/activity', icon: HistoryIcon },
 ]
 

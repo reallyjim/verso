@@ -31,6 +31,9 @@ public enum ActivityAction
     LibraryCreated,
     LibraryRenamed,
     LibraryDeleted,
+    TagRenamed,
+    TagsMerged,
+    TagDeleted,
     UserMovedToLibrary,
     ActivityPurged,
 }
@@ -43,4 +46,5 @@ public enum ActivityEntityType
     Invitation,
     User,
     Library,
+    Tag,
 }

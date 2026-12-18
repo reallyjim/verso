@@ -44,10 +44,18 @@ days left; from there a book can be **restored** exactly as it was, **deleted fo
 **emptied** (both ask first). A daily background job removes books that have been in the Trash longer than
 `TRASH_RETENTION_DAYS`, together with their photo file. The edition and its shared cover are never removed.
 
+## Tags
+Tags are created when a book is given one, so spelling variants and tags no book has any more can pile up.
+**Tags** in the Admin menu (Admins only) lists the library's tags with how many books have each, searchable and
+sortable (kept in the URL). An admin can **rename** a tag (it changes on every book at once; a name another tag
+has is refused), **merge** it into another (the books move over and the first tag is deleted), or **delete** it
+(it is taken off every book; the books stay). Merge and delete ask first, cannot be undone, and also change
+books in the Trash. Each change is in the activity log.
+
 ## Activity log
 **Activity** in the Admin menu (Admins only) shows who changed what and when in the admin's library, newest first:
 books added, edited, trashed, restored and deleted, bulk adds, edition edits, exports, and invitations, role
-changes, disabled accounts, new, renamed and deleted libraries, and moved users. Filter by user (or **System**, for automatic actions
+changes, disabled accounts, new, renamed and deleted libraries, moved users, and tag renames, merges and deletions. Filter by user (or **System**, for automatic actions
 such as the Trash purge and the first-admin setup), action, kind and date range; the filters are kept in the URL.
 An edit lists the changed fields, with the old and new value for short ones; the text of notes and descriptions,
 passwords and invitation tokens are never stored. A book's detail page has a **History** link (Admins) that opens
@@ -415,7 +423,7 @@ npm run e2e                               # or: E2E_BASE_URL=http://localhost:51
 ```
 
 The sign-in, admin, book, search, lookup, bulk-add, export and summary tests (`e2e/auth.spec.ts`, `e2e/admin.spec.ts`, `e2e/books.spec.ts`,
-`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`, `e2e/libraries.spec.ts`, `e2e/activity.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
+`e2e/search.spec.ts`, `e2e/lookup.spec.ts`, `e2e/bulk.spec.ts`, `e2e/export.spec.ts`, `e2e/summary.spec.ts`, `e2e/trash.spec.ts`, `e2e/attention.spec.ts`, `e2e/libraries.spec.ts`, `e2e/tags.spec.ts`, `e2e/activity.spec.ts`) change the admin's password and create accounts and books, so they are skipped unless you point them at a
 **throwaway** stack with a fresh database (the sign-in tests expect the admin's first sign-in and run first).
 The lookup tests must never reach the real Open Library: the stack below replaces it with a static web
 server (`verso-e2e-books`) that serves the recorded responses in `tests/fixtures/openlibrary`, and the tests
